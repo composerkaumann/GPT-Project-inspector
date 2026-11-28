@@ -1,0 +1,238 @@
+import Foundation
+import XCTest
+import SQLite3
+#if SWIFT_PACKAGE
+@testable import InventoryCore
+#endif
+
+final class InventoryTests: XCTestCase {
+    var temp: URL!
+    var roots: Roots!
+    let fm = FileManager.default
+
+    override func setUpWithError() throws {
+        temp = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("CPM-fixture-" + UUID().uuidString)
+        roots = Roots(codex: temp.appendingPathComponent("state"), documents: temp.appendingPathComponent("docs"),
+                      support: temp.appendingPathComponent("support"))
+        for u in [roots.codex,roots.documents,roots.support] { try makeDir(u) }
+        roots.measure = false
+    }
+    override func tearDownWithError() throws { try fm.removeItem(at: temp) }
+    func makeDir(_ url: URL) throws { try fm.createDirectory(at: url, withIntermediateDirectories: true) }
+    func data(_ url: URL, _ value: Any) throws {
+        try makeDir(url.deletingLastPathComponent())
+        try JSONSerialization.data(withJSONObject: value).write(to: url)
+    }
+    func sql(_ db: OpaquePointer?, _ text: String) throws {
+        guard sqlite3_exec(db, text, nil, nil, nil) == SQLITE_OK else { throw ScanIssue.schema }
+    }
+    func fixtureDB(_ name: String, _ body: (OpaquePointer?) throws -> Void) throws {
+        let url = roots.codex.appendingPathComponent(name)
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(url.path, &db), SQLITE_OK)
+        defer { sqlite3_close(db) }
+        try body(db)
+    }
+    func scan() -> Inventory { Auditor.scan(roots) }
+
+    func testLiveWALAndSourceBytesIncludingSharedMemoryAreUnchanged() throws {
+        let p = roots.codex.appendingPathComponent("variant.sqlite")
+        try fixtureDB(p.lastPathComponent) { db in
+            try sql(db, "PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; CREATE TABLE threads(id TEXT,cwd TEXT); INSERT INTO threads VALUES('wal-only','/example');")
+            let files = [p, URL(fileURLWithPath: p.path+"-wal"), URL(fileURLWithPath: p.path+"-shm")]
+            let before = try files.map { try Data(contentsOf: $0) }
+            let names = try fm.contentsOfDirectory(atPath: roots.codex.path).sorted()
+            let r = scan()
+            XCTAssertEqual(r.sessions["wal-only"]?.paths["/example"], [.thread])
+            XCTAssertEqual(r.schemas.first?.wal, true)
+            XCTAssertEqual(before, try files.map { try Data(contentsOf: $0) })
+            XCTAssertEqual(names, try fm.contentsOfDirectory(atPath: roots.codex.path).sorted())
+        }
+    }
+
+    func testStateAndNestedCatalogsWithSameBasenameRemainSeparate() throws {
+        try makeDir(roots.codex.appendingPathComponent("sqlite"))
+        for (name,id) in [("state.sqlite","one"),("sqlite/state.sqlite","two")] {
+            try fixtureDB(name) { try sql($0, "CREATE TABLE threads(id TEXT); INSERT INTO threads VALUES('\(id)');") }
+        }
+        let audit = scan()
+        XCTAssertEqual(audit.schemas.count, 2)
+        XCTAssertEqual(Set(audit.sessions.keys), ["one","two"])
+        XCTAssertEqual(audit.diagnostics.filter { $0.message.contains("working-directory") }.count, 2)
+    }
+
+    func testDesktopSourcesDisagreeAndLocalIDAliasIsVerified() throws {
+        let folder = roots.documents.appendingPathComponent("Alpha")
+        try makeDir(folder)
+        try fixtureDB("state.sqlite") { try sql($0, "CREATE TABLE projects(id TEXT,name TEXT); INSERT INTO projects VALUES('modern','Alpha');") }
+        try data(roots.codex.appendingPathComponent(".codex-global-state.json"), [
+            "local-projects": ["legacy":["id":"legacy","name":"Old","rootPaths":[folder.path]]],
+            "app-server-project-id-by-legacy-project-id-by-host":["local:"+roots.codex.path:["legacy":"modern"]],
+            "thread-project-assignments": ["obsolete":["projectId":"legacy","projectKind":"local"]]
+        ] as [String:Any])
+        try fixtureDB(".codex-global-state.sqlite") { db in
+            try sql(db, #"CREATE TABLE settings(scope TEXT,key TEXT,value TEXT); INSERT INTO settings VALUES('global','thread-project-assignments','{"session":{"projectId":"legacy","projectKind":"local"}}');"#)
+        }
+        let r = scan()
+        XCTAssertEqual(r.projects.count, 1)
+        XCTAssertEqual(r.projects["modern"]?.roots, [folder.path])
+        XCTAssertEqual(r.sessions["session"]?.projects["modern"], [.assignment])
+        XCTAssertNil(r.sessions["obsolete"])
+        XCTAssertTrue(r.diagnostics.contains { $0.message.contains("copies differ") })
+    }
+
+    func testRemoteCatalogAndRemoteAssignmentDoNotBecomeLocal() throws {
+        try fixtureDB("catalog.db") { db in
+            try sql(db, "CREATE TABLE local_thread_catalog(host_id,thread_id,cwd); CREATE TABLE local_thread_catalog_hosts(host_id,host_kind); INSERT INTO local_thread_catalog_hosts VALUES('L','local'),('R','ssh'); INSERT INTO local_thread_catalog VALUES('L','here','/here'),('R','elsewhere','/remote');")
+        }
+        try data(roots.codex.appendingPathComponent(".codex-global-state.json"), [
+            "thread-project-membership-host-ids":["abroad":"ssh-example"],
+            "thread-project-assignments":["abroad":["projectId":"no","projectKind":"local"]]
+        ])
+        let r = scan()
+        XCTAssertEqual(Set(r.sessions.keys), ["here"])
+        XCTAssertNil(r.folders["/remote"])
+    }
+
+    func testLogIndexArchiveDedupAndContentPrivacy() throws {
+        let log = roots.codex.appendingPathComponent("archived_sessions/history.jsonl")
+        try data(log, ["type":"session_meta","payload":["id":"private-session-key","cwd":roots.documents.path,"base_instructions":"SECRET-CONTENT"]] as [String: Any])
+        let h = try FileHandle(forWritingTo: log)
+        try h.seekToEnd(); try h.write(contentsOf: Data("\n{\"type\":\"message\",\"body\":\"SECRET-CONTENT\"}\n".utf8)); try h.close()
+        try data(roots.codex.appendingPathComponent("session_index.jsonl"), ["id":"private-session-key","thread_name":"PRIVATE-TITLE"])
+        let r = scan()
+        XCTAssertEqual(r.sessions.count, 1)
+        XCTAssertEqual(r.sessions.values.first?.records, [.index,.log])
+        XCTAssertEqual(r.sessions.values.first?.archives, [true])
+        let report = String(decoding: try r.redactedReport(), as: UTF8.self)
+        for forbidden in ["SECRET-CONTENT","PRIVATE-TITLE","private-session-key",temp.path,"history.jsonl"] {
+            XCTAssertFalse(report.contains(forbidden))
+        }
+    }
+
+    func testOutputAndCWDDoNotImplyProjectMembershipOrOrphan() throws {
+        let task = roots.documents.appendingPathComponent("Codex/2025-01-02/sample")
+        let output = task.appendingPathComponent("outputs")
+        try makeDir(output)
+        let lonely = roots.documents.appendingPathComponent("ChatGPT/Unmatched")
+        try makeDir(lonely)
+        try data(roots.codex.appendingPathComponent(".codex-global-state.json"), [
+            "electron-owner-value:thread-projectless-output-directories:fixture":["s":output.path],
+            "projectless-thread-ids":["s"]
+        ] as [String:Any])
+        let r = scan()
+        XCTAssertEqual(r.sessions["s"]?.projects.isEmpty, true)
+        XCTAssertEqual(r.folders[task.path]?.candidate, false)
+        XCTAssertEqual(r.folders[lonely.path]?.candidate, true)
+        XCTAssertEqual(r.folders[output.path]?.evidence, [.output])
+    }
+
+    func testProjectHasMultipleRootsAndMembershipHasDistinctCWD() throws {
+        let a = roots.documents.appendingPathComponent("A"), b = roots.documents.appendingPathComponent("B")
+        try makeDir(a); try makeDir(b)
+        try fixtureDB("state.sqlite") { db in
+            try sql(db, "CREATE TABLE projects(id,name); INSERT INTO projects VALUES('p','Project'); CREATE TABLE project_roots(project_id,path); INSERT INTO project_roots VALUES('p','\(a.path)'),('p','\(b.path)'); CREATE TABLE threads(id,cwd,project_id,archived); INSERT INTO threads VALUES('assigned','/different','p',1),('other','\(a.path)',NULL,0);")
+        }
+        let r = scan()
+        XCTAssertEqual(r.projects["p"]?.roots, [a.path,b.path])
+        XCTAssertEqual(r.sessions["other"]?.projects.isEmpty, true)
+        XCTAssertEqual(r.sessions["assigned"]?.projects["p"], [.dbMembership])
+    }
+
+    func testVerifiedLinkedAndBrokenWorktree() throws {
+        let repo = roots.documents.appendingPathComponent("main"), tree = roots.documents.appendingPathComponent("linked")
+        let marker = repo.appendingPathComponent(".git"), admin = marker.appendingPathComponent("worktrees/demo")
+        for dir in [marker.appendingPathComponent("objects"),marker.appendingPathComponent("refs"),admin,tree] { try makeDir(dir) }
+        try "ref: refs/heads/main".write(to: marker.appendingPathComponent("HEAD"), atomically: false, encoding: .utf8)
+        try "ref: refs/heads/demo".write(to: admin.appendingPathComponent("HEAD"), atomically: false, encoding: .utf8)
+        try "../..".write(to: admin.appendingPathComponent("commondir"), atomically: false, encoding: .utf8)
+        try "gitdir: ../main/.git/worktrees/demo".write(to: tree.appendingPathComponent(".git"), atomically: false, encoding: .utf8)
+        let reverse = admin.appendingPathComponent("gitdir")
+        try tree.appendingPathComponent(".git").path.write(to: reverse, atomically: false, encoding: .utf8)
+        roots.additional = [repo]
+        let r = scan()
+        XCTAssertEqual(r.folders[repo.path]?.git, .checkout)
+        XCTAssertEqual(r.folders[tree.path]?.git, .linked)
+        XCTAssertEqual(r.folders[tree.path]?.branch, "demo")
+        try "/wrong/.git".write(to: reverse, atomically: false, encoding: .utf8)
+        roots.additional.append(tree)
+        XCTAssertEqual(scan().folders[tree.path]?.git, .unresolved)
+    }
+
+    func testSymlinksOutsideRootsMalformedAndOversizeHeaders() throws {
+        let outside = temp.appendingPathComponent("unselected")
+        try makeDir(outside)
+        let symlink = roots.documents.appendingPathComponent("alias")
+        try fm.createSymbolicLink(at: symlink, withDestinationURL: outside)
+        roots.additional = [symlink]
+        try data(roots.codex.appendingPathComponent("sessions/one.jsonl"), ["type":"message","payload":["id":"never"]])
+        let oversized = roots.codex.appendingPathComponent("sessions/two.jsonl")
+        try Data(repeating: 65, count: 524290).write(to: oversized)
+        try data(roots.codex.appendingPathComponent(".codex-global-state.json"), ["thread-project-assignments":["s":["projectId":"p","projectKind":"local"]],
+          "electron-owner-value:thread-workspace-root-hints:fixture":["s":outside.path]])
+        let r = scan()
+        XCTAssertEqual(r.folders[symlink.path]?.presence,.link)
+        XCTAssertEqual(r.folders[outside.path]?.presence,.uninspected)
+        XCTAssertEqual(r.diagnostics.filter { $0.message.contains("Session header") }.count,2)
+        XCTAssertNil(r.sessions["never"])
+    }
+
+    func testSizeAndExportNeverOverwritesOrWritesInsideAuditedData() throws {
+        let folder = roots.documents.appendingPathComponent("ChatGPT/Size")
+        try makeDir(folder)
+        try Data(repeating: 1, count: 4097).write(to: folder.appendingPathComponent("payload"))
+        roots.measure = true
+        let r = scan()
+        XCTAssertEqual(r.folders[folder.path]?.bytes,4097)
+        let out = temp.appendingPathComponent("report.json")
+        try r.writeReport(to: out, roots: roots)
+        let original = try Data(contentsOf: out)
+        XCTAssertThrowsError(try r.writeReport(to: out, roots: roots))
+        XCTAssertEqual(try Data(contentsOf: out), original)
+        XCTAssertThrowsError(try r.writeReport(to: folder.appendingPathComponent("report.json"), roots: roots))
+        XCTAssertFalse(fm.fileExists(atPath: folder.appendingPathComponent("report.json").path))
+    }
+
+    func testMissingRootAndCorruptCatalogAreDiagnosed() throws {
+        try Data("bad database".utf8).write(to: roots.codex.appendingPathComponent("broken.db"))
+        roots.support = temp.appendingPathComponent("absent")
+        let r = scan()
+        XCTAssertTrue(r.diagnostics.contains { $0.path == roots.support.path })
+        XCTAssertTrue(r.diagnostics.contains { $0.path.hasSuffix("broken.db") })
+    }
+
+    func testCancellationReturnsPartialInventory() {
+        let r = Auditor.scan(roots, cancelled: { true })
+        XCTAssertTrue(r.diagnostics.contains { $0.message.contains("cancelled") })
+    }
+    func testWALModeWithoutExistingSidecars() throws {
+        let name = "checkpoint.sqlite"
+        try fixtureDB(name) { db in
+            try sql(db, "PRAGMA journal_mode=WAL; CREATE TABLE threads(id); INSERT INTO threads VALUES('saved');")
+        }
+        let source = roots.codex.appendingPathComponent(name)
+        let before = try fm.contentsOfDirectory(atPath: roots.codex.path).sorted()
+        let bytes = try Data(contentsOf: source)
+        XCTAssertNotNil(scan().sessions["saved"])
+        XCTAssertEqual(before, try fm.contentsOfDirectory(atPath: roots.codex.path).sorted())
+        XCTAssertEqual(bytes, try Data(contentsOf: source))
+    }
+
+    func testLocalNamesAndGitDetailsNeverReachExport() throws {
+        var r = Inventory()
+        let p = "SENSITIVE-ID"
+        r.record("/SENSITIVE-PATH", .registered, project: p)
+        r.projects[p]?.name = "SENSITIVE-TITLE"
+        r.folders["/SENSITIVE-PATH"]?.branch = "SENSITIVE-BRANCH"
+        r.folders["/SENSITIVE-PATH"]?.gitCommon = "SENSITIVE-GITROOT"
+        r.notice("Directory could not be listed.", "/SENSITIVE-DIAGNOSTIC")
+        r.membership("SENSITIVE-SESSION", p, .dbMembership)
+        let bytes = try r.redactedReport()
+        XCTAssertFalse(String(decoding: bytes, as: UTF8.self).contains("SENSITIVE"))
+        let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: bytes) as? [String:Any])
+        let projects = try XCTUnwrap(json["projects"] as? [[String:Any]])
+        XCTAssertEqual(projects.first?["folders"] as? [String], ["F1"])
+    }
+
+}
+

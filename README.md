@@ -1,0 +1,88 @@
+# ChatGPT Project Manager
+
+A local, English-language inventory for Apple Silicon Macs. It relates project registrations, session working directories, projectless outputs and Git checkouts. The scanner starts when you select **Run Audit**. You can inspect the evidence on screen and export a redacted JSON report.
+
+## Build and run
+
+The deployment target is macOS 14.0. Use full Xcode with Swift 5.9 or later on an arm64 Mac. There are no third-party dependencies, accounts, API keys or setup scripts. The application uses SwiftUI, AppKit, Foundation, Darwin and the system SQLite library.
+
+1. Place this source folder in a development directory outside your ChatGPT and Codex data.
+2. Open **ChatGPTProjectManager.xcodeproj** and choose the **ChatGPTProjectManager** scheme and **My Mac**.
+3. Press **⌘R**. Review **Scan locations** and select **Run Audit**. **⌘U** runs the synthetic tests.
+4. Use **Projects**, **Sessions** or **Folders** to inspect a record. The filter accepts local project names, session IDs or paths. **Diagnostics** includes the observed database locations and their actual table and column names.
+5. **Export Report** creates a new JSON file. Choose a location such as Downloads, outside the audited folders.
+
+For a command-line build, run these commands from the source folder.
+
+~~~~sh
+xcodebuild -project ChatGPTProjectManager.xcodeproj -scheme ChatGPTProjectManager \
+  -configuration Release -destination 'platform=macOS,arch=arm64' \
+  -derivedDataPath build build
+
+xcodebuild -project ChatGPTProjectManager.xcodeproj -scheme ChatGPTProjectManager \
+  -destination 'platform=macOS,arch=arm64' -derivedDataPath build test
+~~~~
+
+The app is at **build/Build/Products/Release/ChatGPT Project Manager.app**. The default local signature is ad hoc. Build from source on another Mac for a local development copy. Distribution with Developer ID and notarization requires a separate signing workflow.
+
+The Swift package offers the same scanner without a window. The CLI writes the redacted report to standard output. Each option accepts an absolute path. Folder selections are specific to the current run.
+
+~~~~sh
+swift test
+swift run project-audit --help
+swift run project-audit --no-sizes
+swift run project-audit --folder "$HOME/Developer"
+~~~~
+
+## What the inventory means
+
+| Evidence | Interpretation |
+| --- | --- |
+| Project catalog and project roots | An explicit local registration, possibly with several roots. A zero-root project record has unknown local coverage. |
+| Desktop assignment or SQLite thread project ID | Evidence of project membership. A session's working directory is an independent observation. |
+| Session index, history projection, thread record or rollout header | Historical evidence of a session. Each session ID appears once. Diagnostics and source paths identify the contributing stores. Archive markers may disagree across stores. |
+| Projectless thread membership and output mapping | Explicit desktop metadata. A dated task directory alone supplies a weaker folder-layout clue. |
+| Local cloud-backing record | The local catalog references a ChatGPT project. Determining all cloud-only projects requires account-side evidence. The app has no cloud connector. |
+| Git marker and worktree registration | A readable HEAD and Git directory layout identify a checkout. A linked worktree additionally needs a common directory and a matching reverse registration. A branch is reported from HEAD. Working-tree cleanliness is unmeasured. |
+| Unmatched folder | A managed, task-pattern or project-collection directory has no observed matching project, session or overlapping path. A linked worktree is excluded. This result is specific to the accounts, roots and sources visible during the scan. |
+| Application storage | State, session storage, generated assets or app-support directories. Contents can include user-created material. Storage classification conveys no disposal policy. |
+
+### Discovery and scope
+
+The suggested roots use the current user's home, Documents and Application Support directories. An absolute **CODEX_HOME** in the process environment takes precedence over the home default. Finder-launched apps can have a different environment from a shell. All three roots can be replaced in **Scan locations**. Additional roots can be added for projects elsewhere. The app checks Git markers in their direct children and resolves recorded paths within the selected roots.
+
+The scanner lists candidate databases directly in the selected Codex root and its **sqlite** subdirectory. It inspects schemas before querying recognized columns. Local-host catalog rows, project records, project-root rows, thread records and history-projection IDs contribute evidence. Live and development catalogs may both contain history. The inventory represents their union. A stored log location may refer to an unavailable file. A **Session header** indicates that a log header was actually read.
+
+The desktop settings reader recognizes the observed SQLite settings layout and selected JSON fields. It prefers SQLite for a given key, uses JSON for absent keys, and reports differing copies. It reconciles legacy and server project IDs only through the mapping for the selected local Codex home and a corresponding server project record. Moving a copied catalog to a different root can leave those identities unresolved. Layout and key names are version-specific observations. Unrecognized databases still contribute schema information if readable.
+
+The session index contributes IDs. Only the first line of a rollout is parsed as session metadata. Message bodies, tool outputs, instructions, titles from the session index, Git remotes and authentication fields are excluded from the inventory. Input buffers or private SQLite snapshots can transiently contain sensitive material. The source readers do not open standalone credentials, configuration secrets, browser cookie stores or Keychain.
+
+Application Support coverage is directory-level for recognized desktop app locations, including migration backups if present. Browser profiles, proprietary workspace blobs and backup databases are outside catalog parsing. Project discovery concentrates on registered paths, managed project directories, common project collections and date-organized task folders. A folder observed on disk acquires project membership only through explicit records.
+
+### Read-only guarantees and limits
+
+The audit opens source SQLite files only as ordinary filesystem inputs. SQLite opens a **private temporary copy** of each database and its nonempty write-ahead log. The reader checks file identities, sizes and timestamps around capture, retries a changing pair once, and skips a detected rollback journal or unstable pair. SQLite may recover or create sidecars only in the temporary directory. This also preserves committed rows that exist only in the WAL. The filesystem is scanned over time, so different catalogs can reflect different instants.
+
+Temporary snapshot directories have mode 0700 and copied files use 0600. APFS cloning is used when available. Other local storage can require space for a full database and WAL. Copies are removed on normal completion, errors and orderly cancellation. Abrupt process or system termination can leave a **CPM-snapshot-** directory in the user's temporary directory. Such a directory may contain private database contents. The export contains only the allowlisted report fields.
+
+The app does not run Git commands, hooks, setup scripts, remote requests or database migrations. It avoids following user symlinks, file-provider directories under Library/CloudStorage and Library/Mobile Documents, dataless placeholders, and paths under /Volumes, /Network or /net. macOS privacy permissions still apply. Paths outside configured roots remain uninspected. An unavailable folder and an uninspected path have different statuses. Network mounts or unusual provider locations outside these standard prefixes depend on the filesystem presented by macOS.
+
+Sizes are logical bytes of regular file entries. Symlinks are skipped. Nested rows overlap, hard links may be counted per entry, and APFS clones can share blocks. The figures cannot establish reclaimable disk space. The limits are 25,000 entries per folder and 300,000 across a size pass. Large general roots are skipped. A partial size is a lower bound. Schema capture is capped at 1 GiB per database or WAL file. Session headers are capped at 512 KiB. The index and fallback desktop JSON are capped at 32 MiB. Permission failures, malformed headers and supported reader limits appear in Diagnostics. Refresh repeats discovery against the current state.
+
+### Export format
+
+The report includes a timestamp, per-report project/session/folder aliases, evidence types, associations, archive markers, cloud-backing flags, folder presence, Git classification, logical sizes, catalog count and diagnostic counts. It excludes local paths and basenames, project names, account and session identifiers, branch names, schema contents, prompts and transcript text. The aliases are local to each report. The report is an inventory, not a restorable backup.
+
+## Future operations
+
+The inventory and report model are independent of the SwiftUI views. The release contains the audit path only. Backup, Verify, Relocate and Rollback require a separate operation layer.
+
+- **Backup** would use a user-selected private destination, a supported consistent snapshot mechanism, a manifest, hashes and a restoration test. Temporary audit snapshots are unsuitable as backups.
+- **Verify** would recheck source identity, volume, links, available space, SQLite consistency and backup contents. Stale or ambiguous project memberships would remain unresolved.
+- **Relocate** would first verify a documented, supported mechanism for the installed app version and every affected registration. A dry run would list exact source and destination roots, affected sessions/worktrees, collisions, provider and symlink boundaries, concurrent writers and reversal steps. Execution would require a verified backup and separate approval of that exact plan. Unsupported registrations would block execution.
+- **Rollback** would use a journal of completed steps, validate both endpoints, restore supported metadata and verify the restored files and associations before cleanup.
+
+## Documentation used
+
+OpenAI describes the state directory and configurable home in [Advanced configuration](https://learn.chatgpt.com/docs/config-file/config-advanced). Its desktop guide distinguishes local folders, projects, chat history and cross-device access in [Projects and chats](https://learn.chatgpt.com/docs/projects). The documented checkout and shared repository model is in [Git worktrees](https://learn.chatgpt.com/docs/environments/git-worktrees). Account-side project sources and uploaded files are described in [Projects in ChatGPT](https://help.openai.com/en/articles/10169521-projects-in-chatgpt). The SQLite layouts and desktop setting keys in this implementation come from local observation.
+

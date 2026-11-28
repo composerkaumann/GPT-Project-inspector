@@ -1,0 +1,308 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+@main
+struct ManagerApp: App {
+    var body: some Scene {
+        Window("ChatGPT Project Manager", id: "inventory") {
+            ManagerView().frame(minWidth: 910, minHeight: 580)
+        }
+        .defaultSize(width: 1160, height: 740)
+    }
+}
+
+enum Page: String, CaseIterable, Identifiable {
+    case overview = "Overview", projects = "Projects", sessions = "Sessions", folders = "Folders"
+    case unmatched = "Unmatched folders", diagnostics = "Diagnostics", locations = "Scan locations"
+    var id: Self { self }
+    var icon: String {
+        switch self {
+        case .overview: return "square.grid.2x2"
+        case .projects: return "rectangle.stack"
+        case .sessions: return "clock"
+        case .folders: return "folder"
+        case .unmatched: return "folder.badge.questionmark"
+        case .diagnostics: return "stethoscope"
+        case .locations: return "slider.horizontal.3"
+        }
+    }
+}
+
+@MainActor
+final class AuditModel: ObservableObject {
+    @Published var roots = Roots.current
+    @Published var inventory: Inventory?
+    @Published var running = false
+    @Published var status = ""
+    @Published var error: String?
+    private var job: Task<Void, Never>?
+
+    func scan() {
+        guard !running else { return }
+        let config = roots
+        running = true; status = "Starting audit"
+        job = Task.detached(priority: .userInitiated) {
+            let value = Auditor.scan(config, cancelled: { Task.isCancelled }) { message in
+                Task { @MainActor in if self.running { self.status = message } }
+            }
+            await MainActor.run {
+                self.inventory = value; self.running = false; self.status = ""; self.job = nil
+            }
+        }
+    }
+    func cancel() { job?.cancel() }
+
+    func pick(_ edit: (URL) -> Void) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true; panel.canChooseFiles = false
+        panel.prompt = "Select Folder"
+        if panel.runModal() == .OK, let url = panel.url {
+            edit(url.standardizedFileURL); inventory = nil
+        }
+    }
+
+    func export() {
+        guard let inventory else { return }
+        let panel = NSSavePanel()
+        panel.title = "Export Redacted Audit"
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "audit-" + String(UUID().uuidString.prefix(8)) + ".json"
+        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        if panel.runModal() == .OK, let url = panel.url {
+            do { try inventory.writeReport(to: url, roots: roots) }
+            catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+struct ManagerView: View {
+    @StateObject private var model = AuditModel()
+    @State private var page: Page? = .overview
+    @State private var query = ""
+    @State private var selected: String?
+    private var audit: Inventory { model.inventory ?? Inventory() }
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $page) {
+                Section("Inventory") { ForEach([Page.overview,.projects,.sessions,.folders,.unmatched]) { item in nav(item) } }
+                Section("Audit") { ForEach([Page.diagnostics,.locations]) { item in nav(item) } }
+            }
+            .navigationSplitViewColumnWidth(min: 166, ideal: 194)
+            .safeAreaInset(edge: .bottom, alignment: .leading) {
+                Label("Read-only audit", systemImage: "lock").font(.caption).foregroundStyle(.secondary).padding(16)
+            }
+        } detail: {
+            VStack(spacing: 0) {
+                if model.running {
+                    HStack { ProgressView().controlSize(.small); Text(model.status); Spacer(); Button("Cancel") { model.cancel() } }
+                        .font(.callout).padding(12)
+                    Divider()
+                }
+                content
+            }
+            .navigationTitle((page ?? .overview).rawValue)
+            .toolbar {
+                Button { model.scan() } label: { Label(model.inventory == nil ? "Run Audit" : "Refresh Audit", systemImage: "arrow.clockwise") }
+                    .disabled(model.running)
+                Button { model.export() } label: { Label("Export Report", systemImage: "square.and.arrow.up") }
+                    .disabled(model.inventory == nil || model.running)
+            }
+        }
+        .onChange(of: page) { _, _ in query = ""; selected = nil }
+        .alert("Export could not finish", isPresented: Binding(get: { model.error != nil }, set: { _ in model.error = nil })) {
+            Button("OK") { model.error = nil }
+        } message: { Text(model.error ?? "") }
+    }
+    private func nav(_ item: Page) -> some View { Label(item.rawValue, systemImage: item.icon).tag(item) }
+
+    @ViewBuilder private var content: some View {
+        if page == .locations { locations }
+        else if model.inventory == nil {
+            ContentUnavailableView {
+                Label("Audit this Mac", systemImage: "externaldrive.badge.magnifyingglass")
+            } description: {
+                Text("Find which local folders belong to a project, where a session worked, and which paths still need review.")
+                    .frame(maxWidth: 410)
+            } actions: {
+                Button("Run Audit") { model.scan() }.buttonStyle(.borderedProminent).disabled(model.running)
+                Button("Review Scan Locations") { page = .locations }
+            }
+        } else {
+            switch page ?? .overview {
+            case .overview: overview
+            case .diagnostics: diagnostics
+            default: inventoryList
+            }
+        }
+    }
+
+    private var overview: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                Text("Local inventory").font(.largeTitle.weight(.semibold))
+                Text("Observed \(audit.date.formatted(date: .abbreviated, time: .standard))").foregroundStyle(.secondary)
+                HStack(spacing: 12) {
+                    stat("Projects", audit.projects.count, .projects)
+                    stat("Sessions", audit.sessions.count, .sessions)
+                    stat("Folders", audit.folders.count, .folders)
+                }
+                Divider()
+                Button { page = .unmatched } label: {
+                    Label("\(audit.folders.values.filter(\.candidate).count) unmatched folder candidates", systemImage: "folder.badge.questionmark")
+                }
+                Text("These folders have no matching project or session reference in the scanned sources. Missing history, a different account or an unavailable volume can explain a gap.")
+                Divider()
+                Label("Cloud coverage", systemImage: "icloud").font(.headline)
+                Text("Cloud-only projects cannot be counted from this Mac. A cloud backing reference on a local project is shown in its details.")
+                Button("View diagnostics (\(audit.diagnostics.count))") { page = .diagnostics }
+                Text("Export creates a JSON report with per-report aliases, evidence types and sizes. Project names, paths, session IDs, branches and conversation text stay out of the file.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }.frame(maxWidth: 800, alignment: .leading).padding(28)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+    private func stat(_ label: String, _ number: Int, _ destination: Page) -> some View {
+        Button { page = destination } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                Label(label, systemImage: destination.icon).foregroundStyle(.secondary)
+                Text(number.formatted()).font(.system(size: 32, weight: .medium, design: .rounded)).monospacedDigit()
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
+                .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 10))
+        }.buttonStyle(.plain)
+    }
+
+    private var locations: some View {
+        Form {
+            Section("Sources for this audit") {
+                root("Codex state", model.roots.codex) { model.roots.codex = $0 }
+                root("Documents", model.roots.documents) { model.roots.documents = $0 }
+                root("Application Support", model.roots.support) { model.roots.support = $0 }
+            }
+            Section("Additional project folders") {
+                ForEach(model.roots.additional, id: \.path) { url in
+                    HStack { Text(url.path).textSelection(.enabled); Spacer()
+                        Button("Remove") { model.roots.additional.removeAll { $0 == url }; model.inventory = nil } }
+                }
+                Button("Add Folder…") { model.pick { if !model.roots.additional.contains($0) { model.roots.additional.append($0) } } }
+            }
+            Section {
+                Toggle("Measure folder sizes", isOn: $model.roots.measure)
+                    .onChange(of: model.roots.measure) { _,_ in model.inventory = nil }
+                Text("Selections apply to this window. External volumes and file-provider paths remain references. Folder sizes can overlap.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+        }.formStyle(.grouped).disabled(model.running)
+    }
+    private func root(_ name: String, _ url: URL, edit: @escaping (URL) -> Void) -> some View {
+        LabeledContent(name) {
+            Text(url.path).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
+            Button("Choose…") { model.pick(edit) }
+        }
+    }
+
+    private struct Item: Identifiable { let id: String, title: String, subtitle: String }
+    private var items: [Item] {
+        let rows: [Item]
+        switch page {
+        case .projects:
+            rows = audit.projects.values.map { Item(id: $0.id, title: $0.name.isEmpty ? $0.id : $0.name,
+                                                  subtitle: "\($0.roots.count) recorded roots") }
+        case .sessions:
+            rows = audit.sessions.values.map { Item(id: $0.id, title: $0.id, subtitle: $0.archives.contains(true) ? "Has archive evidence" : ($0.records.contains(.log) ? "Session log found" : "Catalog reference")) }
+        default:
+            rows = audit.folders.values.filter { page != .unmatched || $0.candidate }.map {
+                Item(id: $0.path, title: URL(fileURLWithPath: $0.path).lastPathComponent, subtitle: $0.path)
+            }
+        }
+        return rows.filter { query.isEmpty || [$0.id,$0.title,$0.subtitle].contains(where: { $0.localizedCaseInsensitiveContains(query) }) }
+            .sorted { ($0.title,$0.id) < ($1.title,$1.id) }
+    }
+
+    private var inventoryList: some View {
+        HSplitView {
+            VStack(spacing: 0) {
+                TextField("Filter inventory", text: $query).textFieldStyle(.roundedBorder).padding(10)
+                let rows = items
+                if rows.isEmpty {
+                    ContentUnavailableView("No matches", systemImage: "magnifyingglass").frame(maxHeight: .infinity)
+                } else {
+                    List(rows, selection: $selected) { row in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(row.title).lineLimit(1).truncationMode(.middle)
+                            Text(row.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                        }.tag(row.id)
+                    }
+                }
+                Text("\(rows.count) items").font(.caption).foregroundStyle(.secondary).padding(7)
+            }.frame(minWidth: 230, idealWidth: 310, maxWidth: 420)
+            ScrollView { detail.padding(20).frame(maxWidth: .infinity, alignment: .leading) }
+                .frame(minWidth: 300, maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+    private func field(_ title: String, _ values: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.headline)
+            ForEach(Array(values.enumerated()), id: \.offset) { entry in
+                Text(verbatim: entry.element).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+    @ViewBuilder private var detail: some View {
+        if let id = selected {
+            VStack(alignment: .leading, spacing: 18) {
+                if page == .projects, let p = audit.projects[id] {
+                    Text(p.name.isEmpty ? "Referenced project" : p.name).font(.title2.bold()).textSelection(.enabled)
+                    field("Project ID", [id])
+                    field("Recorded roots", p.roots.isEmpty ? ["No local root recorded"] : p.roots.sorted())
+                    field("Cloud backing", [p.backing ? "Local metadata contains a backing reference" : "Unknown"])
+                    field("Assigned sessions", audit.sessions.values.filter { $0.projects[id] != nil }.map(\.id).sorted())
+                    field("Catalog sources", p.sources.sorted())
+                } else if page == .sessions, let s = audit.sessions[id] {
+                    field("Session ID", [id])
+                    field("Evidence", s.records.map(\.rawValue).sorted())
+                    field("Archive markers", s.archives.isEmpty ? ["Unknown"] : s.archives.map { $0 ? "Archived" : "Unarchived" }.sorted())
+                    field("Project membership", s.projects.isEmpty ? ["No explicit local assignment found"] : s.projects.keys.sorted().map { p in
+                        "\(audit.projects[p]?.name.nonEmpty ?? p) · \(s.projects[p]!.map(\.rawValue).sorted().joined(separator: ", "))"
+                    })
+                    field("Path references", s.paths.keys.sorted().map { "\($0)\n\(s.paths[$0]!.map(\.rawValue).sorted().joined(separator: ", "))" })
+                    field("Recorded log locations", s.logs.sorted())
+                    field("Evidence sources", s.sources.sorted())
+                } else if let f = audit.folders[id] {
+                    field("Folder", [f.path, f.presence.rawValue])
+                    field("Evidence", f.evidence.map(\.rawValue).sorted())
+                    field("Size", [(f.bytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "Unmeasured") + (f.partial ? " · partial" : "")])
+                    field("Git at this path", [f.git.rawValue, f.branch].filter { !$0.isEmpty })
+                    if !f.gitReference.isEmpty { field("Git directory pointer", [f.gitReference]) }
+                    if !f.gitCommon.isEmpty { field("Shared Git directory", [f.gitCommon]) }
+                    field("Registered projects", f.projects.sorted().map { audit.projects[$0]?.name.nonEmpty ?? $0 })
+                    field("Referencing sessions", f.sessions.sorted())
+                    if f.candidate { Text("Unmatched in this scan. Ownership remains uncertain.").foregroundStyle(.secondary) }
+                }
+            }
+        } else { Text("Select an item to inspect its evidence.").foregroundStyle(.secondary) }
+    }
+
+    private var diagnostics: some View {
+        List {
+            Section("Scan observations") {
+                if audit.diagnostics.isEmpty { Text("No reader issues reported.") }
+                ForEach(audit.diagnostics) { issue in
+                    VStack(alignment: .leading) { Text(issue.message); Text(issue.path).font(.caption).foregroundStyle(.secondary) }.textSelection(.enabled)
+                }
+            }
+            Section("SQLite schemas") {
+                ForEach(audit.schemas) { schema in
+                    DisclosureGroup {
+                        ForEach(schema.tables.keys.sorted(), id: \.self) { t in
+                            field(t, [schema.tables[t]!.joined(separator: ", ")]).padding(.vertical, 3)
+                        }
+                    } label: { field(URL(fileURLWithPath: schema.path).lastPathComponent,
+                                     [schema.path, "\(schema.tables.count) tables · \(schema.wal ? "WAL captured" : "Main file only")"]) }
+                }
+            }
+        }
+    }
+}
+
+private extension String { var nonEmpty: String? { isEmpty ? nil : self } }
+

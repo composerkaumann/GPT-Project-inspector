@@ -1,0 +1,146 @@
+import Foundation
+import Darwin
+
+enum ScanIssue: Error { case unsafe, unreadable, changing, oversized, schema, truncated }
+
+/// Gate every metadata read. Provider paths and offline placeholders stay as path references.
+enum LocalFiles {
+    static let fm = FileManager.default
+    static func statAt(_ path: String) -> stat? {
+        var info = stat()
+        return lstat(path, &info) == 0 ? info : nil
+    }
+    static func within(_ path: String, _ root: String) -> Bool {
+        path == root || path.hasPrefix(root.hasSuffix("/") ? root : root + "/")
+    }
+    static func safe(_ url: URL) -> Bool {
+        let path = url.path
+        guard path.hasPrefix("/"), !path.split(separator: "/").contains(".."),
+              !within(path, "/Volumes"), !within(path, "/Network"), !within(path, "/net"),
+              !path.contains("/Library/CloudStorage/"), !path.hasSuffix("/Library/CloudStorage"),
+              !path.contains("/Library/Mobile Documents/"), !path.hasSuffix("/Library/Mobile Documents")
+        else { return false }
+        var prefix = ""
+        for part in path.split(separator: "/") {
+            prefix += "/" + part
+            guard let info = statAt(prefix) else { return errno == ENOENT }
+            if info.st_mode & S_IFMT == S_IFLNK {
+                // Darwin exposes these system paths through root-owned aliases.
+                let aliases = ["/var": "private/var", "/tmp": "private/tmp", "/etc": "private/etc"]
+                guard let target = aliases[prefix], info.st_uid == 0,
+                      (try? fm.destinationOfSymbolicLink(atPath: prefix)) == target else { return false }
+            }
+            if info.st_flags & UInt32(SF_DATALESS) != 0 { return false }
+        }
+        return true
+    }
+
+    static func directory(_ u: URL) -> Bool {
+        safe(u) && statAt(u.path).map { $0.st_mode & S_IFMT == S_IFDIR } == true
+    }
+
+    static func children(_ url: URL) throws -> [URL] {
+        guard directory(url) else { throw ScanIssue.unreadable }
+        return try fm.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    static func read(_ url: URL, limit: Int, firstLine: Bool = false) throws -> Data {
+        guard safe(url) else { throw ScanIssue.unsafe }
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { throw ScanIssue.unreadable }
+        let f = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw ScanIssue.unsafe }
+        guard firstLine || info.st_size <= limit else { throw ScanIssue.oversized }
+        var data = Data()
+        while data.count <= limit {
+            guard let chunk = try f.read(upToCount: min(8192, limit + 1 - data.count)), !chunk.isEmpty else { break }
+            if firstLine, let end = chunk.firstIndex(of: 10) {
+                data.append(chunk[..<end]); break
+            }
+            data.append(chunk)
+        }
+        guard data.count <= limit else { throw ScanIssue.oversized }
+        return data
+    }
+
+    static func shortText(_ url: URL) -> String? {
+        guard let bytes = try? read(url, limit: 8192) else { return nil }
+        return String(data: bytes, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func presence(_ url: URL, roots: [URL]) -> Presence {
+        guard roots.contains(where: { within(url.path, $0.path) }) else { return .uninspected }
+        guard safe(url.deletingLastPathComponent()) else { return .uninspected }
+        guard let info = statAt(url.path) else { return errno == ENOENT ? .missing : .unknown }
+        if info.st_mode & S_IFMT == S_IFLNK { return .link }
+        guard safe(url) else { return .uninspected }
+        return info.st_mode & S_IFMT == S_IFDIR ? .directory : .unknown
+    }
+
+    static func measure(_ root: URL, remaining: inout Int, cancelled: () -> Bool) -> (Int64?, Bool) {
+        guard remaining > 0, directory(root), let device = statAt(root.path)?.st_dev else { return (nil, true) }
+        var bytes: Int64 = 0, count = 0, partial = false
+        var stack = [root]
+        while let dir = stack.popLast() {
+            if cancelled() || count >= 25000 || remaining <= 0 { return (bytes, true) }
+            guard let names = try? children(dir) else { partial = true; continue }
+            for item in names {
+                if count >= 25000 || remaining <= 0 { return (bytes, true) }
+                count += 1; remaining -= 1
+                guard let s = statAt(item.path) else { partial = true; continue }
+                guard s.st_dev == device, s.st_flags & UInt32(SF_DATALESS) == 0 else { partial = true; continue }
+                switch s.st_mode & S_IFMT {
+                case S_IFREG: bytes += Int64(s.st_size)
+                case S_IFDIR: if safe(item) { stack.append(item) } else { partial = true }
+                default: break
+                }
+            }
+        }
+        return (bytes, partial)
+    }
+
+    static func relative(_ reference: String, to base: URL) -> URL {
+        URL(fileURLWithPath: reference, relativeTo: base.appendingPathComponent("", isDirectory: true)).standardizedFileURL
+    }
+
+    /// Verify Git marker layout, commondir and the reverse registration. No Git process or hooks.
+    static func inspectGit(_ url: URL, allowed: [URL], row: inout Folder) -> [String] {
+        func permitted(_ u: URL) -> Bool { allowed.contains { within(u.path, $0.path) } && safe(u) }
+        let marker = url.appendingPathComponent(".git")
+        guard let s = statAt(marker.path) else { row.git = errno == ENOENT ? .absent : .unknown; return [] }
+        row.git = .unresolved
+        var admin = marker
+        let standalone = s.st_mode & S_IFMT == S_IFDIR
+        if !standalone {
+            guard let line = shortText(marker), line.hasPrefix("gitdir: ") else { return [] }
+            admin = relative(String(line.dropFirst(8)), to: url)
+            row.gitReference = admin.path
+        }
+        guard permitted(admin), let head = shortText(admin.appendingPathComponent("HEAD")) else { return [] }
+        let commonFile = admin.appendingPathComponent("commondir")
+        var common = admin
+        if statAt(commonFile.path) != nil {
+            guard let value = shortText(commonFile) else { return [] }
+            common = relative(value, to: admin)
+            guard permitted(common),
+                  let reverse = shortText(admin.appendingPathComponent("gitdir")),
+                  relative(reverse, to: admin).path == marker.path else { return [] }
+        }
+        guard directory(common.appendingPathComponent("objects")), directory(common.appendingPathComponent("refs")) else { return [] }
+        if head.hasPrefix("ref: refs/heads/") { row.branch = String(head.dropFirst(16)) }
+        else if [40,64].contains(head.count), head.allSatisfy(\.isHexDigit) { row.branch = "Detached HEAD" }
+        else { return [] }
+        row.gitCommon = common.path
+        row.git = common.path != admin.path ? .linked : (standalone ? .checkout : .separate)
+        guard row.git != .linked else { return [] }
+        let worktrees = common.appendingPathComponent("worktrees")
+        return ((try? children(worktrees)) ?? []).compactMap { entry in
+            guard let target = shortText(entry.appendingPathComponent("gitdir")) else { return nil }
+            let path = relative(target, to: entry)
+            return path.lastPathComponent == ".git" ? path.deletingLastPathComponent().path : nil
+        }
+    }
+}
+
