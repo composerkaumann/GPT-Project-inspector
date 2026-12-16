@@ -228,3 +228,13 @@ public extension Inventory {
         return .noKnownIssues
     }
 }
+
+extension Inventory {
+    func metrics(for project: Project) -> (bytes: Int64?, date: Date?) {
+        let rows = project.roots.compactMap { folders[$0] }
+        let sizes = rows.filter { row in
+            !rows.contains { $0.path != row.path && $0.bytes != nil && LocalFiles.within(row.path, $0.path) }
+        }.compactMap(\.bytes)
+        return (sizes.isEmpty ? nil : sizes.reduce(0, +), rows.compactMap(\.usage.latestChange).max())
+    }
+}

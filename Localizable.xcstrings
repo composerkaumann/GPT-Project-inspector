@@ -1,0 +1,3954 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@\n\nThe entire item (%@) will be moved. Check for release archives, signing resources or source files you still need. Git history will not be rewritten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@\n\nThe entire item (%2$@) will be moved. Check for release archives, signing resources or source files you still need. Git history will not be rewritten."
+          }
+        },
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%1$@\n\nKogu üksus (%2$@) teisaldatakse prügikasti. Kontrolli, kas vajad veel selles olevaid väljalaskearhiive, allkirjastamiseks vajalikke faile või lähtekoodi. Giti ajalugu jääb muutmata."
+          }
+        }
+      }
+    },
+    "%lld copies · %@ extra" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%1$lld copy · %2$@ extra"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%1$lld copies · %2$@ extra"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%1$lld copies · %2$@ extra"
+                }
+              }
+            }
+          }
+        },
+        "et" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%1$lld koopia · lisamaht %2$@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%1$lld koopiat · lisamaht %2$@"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%1$lld koopiat · lisamaht %2$@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld items" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld item"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld items"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld items"
+                }
+              }
+            }
+          }
+        },
+        "et" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld üksus"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld üksust"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld üksust"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld MiB" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "%lld MiB"
+          }
+        }
+      }
+    },
+    "%lld unmatched folder candidates" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld unmatched folder candidate"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld unmatched folder candidates"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld unmatched folder candidates"
+                }
+              }
+            }
+          }
+        },
+        "et" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld kaust, millele ei leitud seost"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld kausta, millele ei leitud seost"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld kausta, millele ei leitud seost"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Absolute dependency paths" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sõltuvuste absoluutteed"
+          }
+        }
+      }
+    },
+    "Access or type unverified" : {
+      "comment" : "Display name for a presence type when the type is unknown.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Juurdepääs või tüüp kontrollimata"
+          }
+        }
+      }
+    },
+    "Add Folder…" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Lisa kaust…"
+          }
+        }
+      }
+    },
+    "Additional project folders" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Täiendavad projektikaustad"
+          }
+        }
+      }
+    },
+    "All file hashes match this version." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kõigi failide räsid vastavad selle versiooni omadele."
+          }
+        }
+      }
+    },
+    "All files" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kõik failid"
+          }
+        }
+      }
+    },
+    "Allocated: %@ · Files: %lld" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Allocated: %1$@ · %2$lld file"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Allocated: %1$@ · %2$lld files"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Allocated: %1$@ · %2$lld files"
+                }
+              }
+            }
+          }
+        },
+        "et" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Kettal %1$@ · %2$lld fail"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Kettal %1$@ · %2$lld faili"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Kettal %1$@ · %2$lld faili"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Analyze History" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Analüüsi ajalugu"
+          }
+        }
+      }
+    },
+    "Analyze Selection" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Analüüsi valikut"
+          }
+        }
+      }
+    },
+    "Any time" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kõik ajad"
+          }
+        }
+      }
+    },
+    "Application storage" : {
+      "comment" : "Displayed when a file is found in the user's application directory.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Rakenduse andmehoidla"
+          }
+        }
+      }
+    },
+    "Application Support" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Application Support"
+          }
+        }
+      }
+    },
+    "Archive exceeds 128 MiB or 10,000 files." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Arhiiv on suurem kui 128 MiB või sisaldab üle 10 000 faili."
+          }
+        }
+      }
+    },
+    "Archive markers" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Arhiiviolek"
+          }
+        }
+      }
+    },
+    "Archived" : {
+      "comment" : "Text for a session archive marker.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Arhiveeritud"
+          }
+        }
+      }
+    },
+    "Assigned sessions" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Projektiga seotud seansid"
+          }
+        }
+      }
+    },
+    "Audit" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Audit"
+          }
+        }
+      }
+    },
+    "Audit this Mac" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Auditeeri seda Maci"
+          }
+        }
+      }
+    },
+    "Back Up Now" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Varunda kohe"
+          }
+        }
+      }
+    },
+    "Backing up selected folders" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Valitud kaustade varundamine"
+          }
+        }
+      }
+    },
+    "Backup cancelled." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Varundamine katkestati."
+          }
+        }
+      }
+    },
+    "Backup finished. New file contents stored: %lld." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Backup finished. Stored %lld new file object."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Backup finished. Stored %lld new file objects."
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Backup finished. Stored %lld new file objects."
+                }
+              }
+            }
+          }
+        },
+        "et" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Varundamine on valmis. Salvestati %lld uus failiobjekt."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Varundamine on valmis. Salvestati %lld uut failiobjekti."
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Varundamine on valmis. Salvestati %lld uut failiobjekti."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Backups" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Varukoopiad"
+          }
+        }
+      }
+    },
+    "Binaries with arm64 and x86_64 headers" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "arm64 ja x86_64 päistega binaarfailid"
+          }
+        }
+      }
+    },
+    "Binary check limited to 500 entries per directory." : {
+      "comment" : "A warning that the binary check is limited to 500 entries per directory.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Igas kaustas kontrollitakse kuni 500 kirje binaarvormingut."
+          }
+        }
+      }
+    },
+    "Builds, releases and archives" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Järgud, väljalasked ja arhiivid"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Loobu"
+          }
+        }
+      }
+    },
+    "Candidates by path and file type. Parent sizes include nested packages. The candidate total counts them once. Age filters exclude incomplete scans." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Üksused on valitud failitee ja tüübi järgi. Ülemkausta maht hõlmab ka selles olevaid pakette. Kogumahus arvestatakse neid üks kord. Vanusefiltrid jätavad osaliselt skannitud kaustad välja."
+          }
+        }
+      }
+    },
+    "Cannot read local Git history. Check Git installation, repository access and available commits." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kohalikku Giti ajalugu ei saa lugeda. Kontrolli, kas Git on paigaldatud, kas pääsed hoidlale juurde ja kas selles on commit’e."
+          }
+        }
+      }
+    },
+    "Cargo manifest" : {
+      "comment" : "Displayed when the evidence type is a Rust Cargo manifest.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Cargo manifest"
+          }
+        }
+      }
+    },
+    "Catalog changed during capture. Refresh to retry." : {
+      "comment" : "A message displayed when the catalog changes during a scan.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kataloog muutus kopeerimise ajal. Uuesti proovimiseks värskenda auditit."
+          }
+        }
+      }
+    },
+    "Catalog reference" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kataloogiviide"
+          }
+        }
+      }
+    },
+    "Catalog row limit reached. Coverage is partial." : {
+      "comment" : "A message displayed when the catalog has too many rows to be displayed.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kataloogi ridade piirarv on täis. Tulemused on osalised."
+          }
+        }
+      }
+    },
+    "Catalog sources" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kataloogi allikad"
+          }
+        }
+      }
+    },
+    "Catalog unreadable or schema unsupported. Coverage is partial." : {
+      "comment" : "A message displayed when the catalog is unreadable or has an unsupported schema.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kataloogi ei saa lugeda või selle skeemi ei toetata. Tulemused on osalised."
+          }
+        }
+      }
+    },
+    "Chap" : {
+      "comment" : "The name of the app.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Chap"
+          }
+        }
+      }
+    },
+    "Checking local paths" : {
+      "comment" : "A description of the step of the code coverage tool.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kohalike failiteede kontrollimine"
+          }
+        }
+      }
+    },
+    "Checking project directories and Git registrations" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Projektikaustade ja Giti registreeringute kontrollimine"
+          }
+        }
+      }
+    },
+    "Checks cover this Mac only. Tool paths may be launchers. Builds and version compatibility are unverified." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kontroll hõlmab ainult seda Maci. Tööriistade failiteed võivad viidata käivitusprogrammidele. Projekti ehitamist ja versioonide ühilduvust pole kontrollitud."
+          }
+        }
+      }
+    },
+    "Choose a new local destination outside the source folder." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vali uus kohalik sihtkoht väljaspool lähtekausta."
+          }
+        }
+      }
+    },
+    "Choose a parent folder. A new folder will be created for the restored project." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vali ülemkaust. Taastatava projekti jaoks luuakse uus kaust."
+          }
+        }
+      }
+    },
+    "Choose a project ZIP made by this app from a trusted source." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vali usaldusväärsest allikast pärit projekti ZIP-arhiiv, mis on loodud selle rakendusega."
+          }
+        }
+      }
+    },
+    "Choose Backup Folder…" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vali varukoopiate kaust…"
+          }
+        }
+      }
+    },
+    "Choose either a parent or its nested project." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vali ülemkaust või selles asuv projekt."
+          }
+        }
+      }
+    },
+    "Choose…" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vali…"
+          }
+        }
+      }
+    },
+    "Clear from Memory" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Eemalda mälust"
+          }
+        }
+      }
+    },
+    "Clear Selection" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tühista valik"
+          }
+        }
+      }
+    },
+    "Cloud backing" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seos pilvega"
+          }
+        }
+      }
+    },
+    "Cloud coverage" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Pilveprojektide ülevaade"
+          }
+        }
+      }
+    },
+    "Cloud-only projects cannot be counted from this Mac. A cloud backing reference on a local project is shown in its details." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ainult pilves olevate projektide arvu ei saa selles Macis tuvastada. Kui kohalikul projektil on viide pilvekoopiale, kuvatakse see projekti üksikasjades."
+          }
+        }
+      }
+    },
+    "Codex state" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Codexi olek"
+          }
+        }
+      }
+    },
+    "Command-click folders to compare them, or select one to find repeated files. This reads file contents without changing them." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kaustade võrdlemiseks hoia all klahvi Command ja klõpsa kaustadel. Korduvate failide leidmiseks vali üks kaust. Failide sisu loetakse neid muutmata."
+          }
+        }
+      }
+    },
+    "Compare project files" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Võrdle projektifaile"
+          }
+        }
+      }
+    },
+    "Compare with This Mac…" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Võrdle selle Maciga…"
+          }
+        }
+      }
+    },
+    "Comparing files with SHA-256" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Failide võrdlemine SHA-256 abil"
+          }
+        }
+      }
+    },
+    "Comparison covers up to 50,000 entries. Git, common secrets and generated folders are excluded." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Võrreldakse kuni 50 000 kirjet. Välja jäävad Giti andmed, levinud tüüpi salajased failid ja automaatselt loodud kaustad."
+          }
+        }
+      }
+    },
+    "Content present in HEAD" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sisu on HEAD-i versioonis olemas"
+          }
+        }
+      }
+    },
+    "Conversations" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vestlused"
+          }
+        }
+      }
+    },
+    "Copied %lld files to %@. Skipped entries: %lld." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Copied %#@files@ to %2$@. Skipped entries: %3$lld."
+          },
+          "substitutions" : {
+            "files" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "machine_translated",
+                      "value" : "%arg file"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "machine_translated",
+                      "value" : "%arg files"
+                    }
+                  },
+                  "zero" : {
+                    "stringUnit" : {
+                      "state" : "machine_translated",
+                      "value" : "%arg files"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kausta %2$@ kopeeriti %#@files@. Vahele jäetud kirjeid: %3$lld."
+          },
+          "substitutions" : {
+            "files" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "machine_translated",
+                      "value" : "%arg fail"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "machine_translated",
+                      "value" : "%arg faili"
+                    }
+                  },
+                  "zero" : {
+                    "stringUnit" : {
+                      "state" : "machine_translated",
+                      "value" : "%arg faili"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Copying project files" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Projektifailide kopeerimine"
+          }
+        }
+      }
+    },
+    "Creating project ZIP" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Projekti ZIP-arhiivi loomine"
+          }
+        }
+      }
+    },
+    "Daily" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Iga päev"
+          }
+        }
+      }
+    },
+    "Dashboard" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Töölaud"
+          }
+        }
+      }
+    },
+    "Dependencies outside this folder" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sellest kaustast väljaspool asuvad sõltuvused"
+          }
+        }
+      }
+    },
+    "Dependency declarations" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Deklareeritud sõltuvused"
+          }
+        }
+      }
+    },
+    "Dependency manifest unreadable, invalid or over 512 KiB." : {
+      "comment" : "A warning that a dependency's manifest file is not a valid JSON file.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sõltuvuste manifest on loetamatu, vigane või suurem kui 512 KiB."
+          }
+        }
+      }
+    },
+    "Desktop JSON unavailable or unsupported." : {
+      "comment" : "A warning when a desktop setting is not supported.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Töölauarakenduse JSON-fail pole saadaval või selle vormingut ei toetata."
+          }
+        }
+      }
+    },
+    "Desktop project assignment" : {
+      "comment" : "Description of a project assignment that is stored in the user's desktop.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Töölauarakenduses määratud projekt"
+          }
+        }
+      }
+    },
+    "Desktop project key mismatch." : {
+      "comment" : "A warning when a project key in the desktop settings doesn't match the project key in the session index.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Töölauarakenduse projekti võti ei ühti."
+          }
+        }
+      }
+    },
+    "Desktop projectless list" : {
+      "comment" : "Displayed when the user has no projects in their desktop.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Töölauarakenduse projektita seansside loend"
+          }
+        }
+      }
+    },
+    "Desktop setting has an unsupported value." : {
+      "comment" : "A warning when a desktop setting has an unsupported value.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Töölauarakenduse sätte väärtust ei toetata."
+          }
+        }
+      }
+    },
+    "Desktop settings copies differ. SQLite values take precedence." : {
+      "comment" : "A message that describes the precedence of values when reading desktop settings.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Töölauarakenduse sätete koopiad erinevad. Eelistatakse SQLite’i väärtusi."
+          }
+        }
+      }
+    },
+    "Diagnostics" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Diagnostika"
+          }
+        }
+      }
+    },
+    "Different contents" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Erineva sisuga failid"
+          }
+        }
+      }
+    },
+    "Different projects" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Erinevad projektid"
+          }
+        }
+      }
+    },
+    "Directory could not be listed." : {
+      "comment" : "A message displayed when a directory cannot be listed.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kausta sisu ei saanud kuvada."
+          }
+        }
+      }
+    },
+    "Directory present" : {
+      "comment" : "Display name for a presence status when the directory is present.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kaust on olemas"
+          }
+        }
+      }
+    },
+    "Disk Usage" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kettaruumi kasutus"
+          }
+        }
+      }
+    },
+    "Disk usage, large Git files and old builds" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kettaruumi kasutus, suured Giti failid ja vanad järgud"
+          }
+        }
+      }
+    },
+    "Docker configuration" : {
+      "comment" : "Display name for a type of evidence that points to a Docker configuration file.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Dockeri seadistus"
+          }
+        }
+      }
+    },
+    "Documents" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Dokumendid"
+          }
+        }
+      }
+    },
+    "Duplicate files" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Duplikaatfailid"
+          }
+        }
+      }
+    },
+    "Duplicates" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Duplikaadid"
+          }
+        }
+      }
+    },
+    "Each selection includes its entire eligible subtree. Avoid overlapping folders. Copies are unencrypted. Git history, symlinks, common secrets and generated folders are skipped. External paths need manual relinking." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Iga valitud kaustaga kaasatakse kõik sobivad alamkaustad ja failid. Väldi kattuvaid kaustu. Koopiad on krüpteerimata. Giti ajalugu, sümbollingid, levinud salajaste andmetega failid ja genereeritud kaustad jäetakse välja. Välised failiteed tuleb käsitsi uuesti siduda."
+          }
+        }
+      }
+    },
+    "Earlier or alternate version" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Varasem või alternatiivne versioon"
+          }
+        }
+      }
+    },
+    "Empty folder" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tühi kaust"
+          }
+        }
+      }
+    },
+    "Enable folder measurement in Scan locations and run the audit." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Lülita skannimiskohtade vaates kaustamahu mõõtmine sisse ja käivita audit."
+          }
+        }
+      }
+    },
+    "Every 6 hours" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Iga 6 tunni järel"
+          }
+        }
+      }
+    },
+    "Evidence" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tuvastamise alused"
+          }
+        }
+      }
+    },
+    "Evidence sources" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Andmeallikad"
+          }
+        }
+      }
+    },
+    "Export creates a JSON report with per-report aliases, evidence types and sizes. Project names, paths, session IDs, branches and conversation text stay out of the file." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "JSON-aruandesse salvestatakse iga aruande jaoks loodud varjunimed, tuvastamise alused ja mahud. Projektide nimed, failiteed, seansside ID-d, harud ja vestluste sisu jäävad välja."
+          }
+        }
+      }
+    },
+    "Export Markdown…" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ekspordi Markdownina…"
+          }
+        }
+      }
+    },
+    "Export project ZIP" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ekspordi projekt ZIP-failina"
+          }
+        }
+      }
+    },
+    "Export projects to a folder or external SSD" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ekspordi projektid kausta või välisele SSD-le"
+          }
+        }
+      }
+    },
+    "Export Redacted Audit" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ekspordi anonüümitud audit"
+          }
+        }
+      }
+    },
+    "Export Report" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ekspordi aruanne"
+          }
+        }
+      }
+    },
+    "Export Selection…" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ekspordi valik…"
+          }
+        }
+      }
+    },
+    "Exports this folder only, up to 128 MiB. External files, symlinks, common secrets and generated folders are skipped. Check for other secrets before sharing." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Eksporditakse ainult see kaust mahuga kuni 128 MiB. Välised failid, sümbollingid, levinud salajaste andmetega failid ja genereeritud kaustad jäetakse välja. Enne jagamist kontrolli, kas failides leidub muid tundlikke andmeid."
+          }
+        }
+      }
+    },
+    "Files checked: %lld · Excluded entries: %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Files checked: %1$lld · Excluded entries: %2$lld"
+          }
+        },
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kontrollitud faile: %1$lld · Välja jäetud kirjeid: %2$lld"
+          }
+        }
+      }
+    },
+    "Files to verify: %lld" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kontrollitavaid faile: %lld"
+          }
+        }
+      }
+    },
+    "Filter folder paths" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Filtreeri kaustateid"
+          }
+        }
+      }
+    },
+    "Filter inventory" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Filtreeri loendit"
+          }
+        }
+      }
+    },
+    "Find which local folders belong to a project, where a session worked, and which paths still need review." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vaata, millised kohalikud kaustad kuuluvad projekti, kus seanss töötas ja millised failiteed vajavad veel kontrollimist."
+          }
+        }
+      }
+    },
+    "Folder" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kaust"
+          }
+        }
+      }
+    },
+    "Folder sizes overlap. Partial scans show lower bounds. Allocated blocks may be shared on APFS." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kaustade mahud kattuvad. Osalise skannimise korral kuvatakse mahu alampiir. APFS-is võivad failid kasutada samu kettaplokke."
+          }
+        }
+      }
+    },
+    "Folders" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kaustad"
+          }
+        }
+      }
+    },
+    "Folders by logical size" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kaustad loogilise mahu järgi"
+          }
+        }
+      }
+    },
+    "Git at this path" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Git selles asukohas"
+          }
+        }
+      }
+    },
+    "Git checkout" : {
+      "comment" : "Display name for a Git kind representing a Git checkout.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Giti töökoopia"
+          }
+        }
+      }
+    },
+    "Git directory pointer" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Viide Giti kaustale"
+          }
+        }
+      }
+    },
+    "Git history · largest objects" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Giti ajaloo suurimad objektid"
+          }
+        }
+      }
+    },
+    "Git index unavailable or unsupported." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Giti indeks pole kättesaadav või selle vormingut ei toetata."
+          }
+        }
+      }
+    },
+    "Git marker under selected folder" : {
+      "comment" : "Displayed when a folder is found to be a Git marker.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Giti tunnus valitud kaustas"
+          }
+        }
+      }
+    },
+    "Git objects can contain deleted files and credentials. History is stored separately from the working files." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Giti objektid võivad sisaldada kustutatud faile ja sisselogimisandmeid. Ajalugu salvestatakse tööfailidest eraldi."
+          }
+        }
+      }
+    },
+    "Git storage" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Giti kettakasutus"
+          }
+        }
+      }
+    },
+    "Git storage: %@ · Large files: %lld" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Git storage: %1$@ · %2$lld large file"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Git storage: %1$@ · %2$lld large files"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Git storage: %1$@ · %2$lld large files"
+                }
+              }
+            }
+          }
+        },
+        "et" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Giti kettakasutus %1$@ · %2$lld suur fail"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Giti kettakasutus %1$@ · %2$lld suurt faili"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "Giti kettakasutus %1$@ · %2$lld suurt faili"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Git worktree registration" : {
+      "comment" : "Displayed when a Git worktree is registered.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Giti tööpuu registreering"
+          }
+        }
+      }
+    },
+    "Has archive evidence" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Leitud arhiveerimise tunnuseid"
+          }
+        }
+      }
+    },
+    "HEAD unavailable. Current and historical content cannot be distinguished." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "HEAD pole kättesaadav. Praegust sisu ei saa varasemast eristada."
+          }
+        }
+      }
+    },
+    "History exceeds the analysis limit of 128 MiB of object metadata." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ajaloos on üle 128 MiB objektide metaandmeid. See ületab analüüsi mahupiirangu."
+          }
+        }
+      }
+    },
+    "Hourly" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Iga tund"
+          }
+        }
+      }
+    },
+    "Identical checked files" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kontrollitud failid on identsed"
+          }
+        }
+      }
+    },
+    "Import a trusted migration folder" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Usaldusväärse migratsioonikausta import"
+          }
+        }
+      }
+    },
+    "Import ChatGPT JSON…" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Impordi ChatGPT JSON-fail…"
+          }
+        }
+      }
+    },
+    "Import Project" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Impordi projekt"
+          }
+        }
+      }
+    },
+    "Include Git history separately" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Lisa Giti ajalugu eraldi"
+          }
+        }
+      }
+    },
+    "Include private conversations as Markdown" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Lisa privaatsed vestlused Markdowni vormingus"
+          }
+        }
+      }
+    },
+    "Incomplete scan. Project comparison skipped." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Skannimine jäi pooleli. Projekt jäeti võrdlusest välja."
+          }
+        }
+      }
+    },
+    "Invalid project transfer or failed integrity check." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Projekti ülekandeandmed on vigased või terviklikkuse kontroll ebaõnnestus."
+          }
+        }
+      }
+    },
+    "Inventory" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Inventuur"
+          }
+        }
+      }
+    },
+    "Largest files and Git" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Suurimad failid ja Git"
+          }
+        }
+      }
+    },
+    "Largest first" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Suuremad eespool"
+          }
+        }
+      }
+    },
+    "Largest folders" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Suurimad kaustad"
+          }
+        }
+      }
+    },
+    "Largest folders · relative size" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Suurimate kaustade suhteline maht"
+          }
+        }
+      }
+    },
+    "Last file change" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Faili viimane muudatus"
+          }
+        }
+      }
+    },
+    "Last observed file changes" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Viimati tuvastatud failimuudatused"
+          }
+        }
+      }
+    },
+    "Link project folder" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seo projektikaustaga"
+          }
+        }
+      }
+    },
+    "Linked worktree" : {
+      "comment" : "Display name for a Git kind of a linked worktree.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Lingitud tööpuu"
+          }
+        }
+      }
+    },
+    "Local metadata contains a backing reference" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kohalikud metaandmed sisaldavad viidet pilvekoopiale"
+          }
+        }
+      }
+    },
+    "Local Node.js package versions" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kohalike Node.js-i pakettide versioonid"
+          }
+        }
+      }
+    },
+    "Logical size of extra copies. Hard links count once. Shared storage can reduce actual savings." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Lisakoopiate loogiline maht. Kõvalinke arvestatakse üks kord. Jagatud kettaruumi tõttu võib tegelik sääst olla väiksem."
+          }
+        }
+      }
+    },
+    "Main file only" : {
+      "comment" : "Text describing a SQLite database that only contains the main database file.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ainult põhifail"
+          }
+        }
+      }
+    },
+    "Managed project directory" : {
+      "comment" : "Displayed when a folder is managed by the app.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Hallatav projektikaust"
+          }
+        }
+      }
+    },
+    "Matching entries: %lld" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vasteid: %lld"
+          }
+        }
+      }
+    },
+    "Matching session headers and desktop references" : {
+      "comment" : "A message displayed during the catalog scanning process.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seansside päiste ja töölauarakenduse viidete seostamine"
+          }
+        }
+      }
+    },
+    "Measure folder sizes and Xcode storage" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Mõõda kaustade suurust ja Xcode’i kettakasutust"
+          }
+        }
+      }
+    },
+    "Measuring local folders" : {
+      "comment" : "A step of the code coverage scanning process.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kohalike kaustade mahu mõõtmine"
+          }
+        }
+      }
+    },
+    "Migration Assistant" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Migratsiooniassistent"
+          }
+        }
+      }
+    },
+    "Migration check" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Migratsioonikontroll"
+          }
+        }
+      }
+    },
+    "Migration readiness" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Migratsioonivalmidus"
+          }
+        }
+      }
+    },
+    "Migration review needed" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Migratsioon vajab ülevaatamist"
+          }
+        }
+      }
+    },
+    "Minimum file size" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Faili miinimumsuurus"
+          }
+        }
+      }
+    },
+    "Missing at recorded path" : {
+      "comment" : "Displayed when a file is missing from the source location.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Salvestatud asukohas puudub"
+          }
+        }
+      }
+    },
+    "Missing files" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Puuduvad failid"
+          }
+        }
+      }
+    },
+    "Missing folder or local dependency" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kaust või kohalik sõltuvus puudub"
+          }
+        }
+      }
+    },
+    "Missing local dependencies" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Puuduvad kohalikud sõltuvused"
+          }
+        }
+      }
+    },
+    "Move this item to Trash?" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kas teisaldada see üksus prügikasti?"
+          }
+        }
+      }
+    },
+    "Move to Trash" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Teisalda prügikasti"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Nimi"
+          }
+        }
+      }
+    },
+    "No comparable matches. Select exactly two complete, nonempty folders to see all differences." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Võrreldavaid vasteid ei leitud. Kõigi erinevuste nägemiseks vali täpselt kaks täielikult kontrollitud kausta, mis pole tühjad."
+          }
+        }
+      }
+    },
+    "No eligible project files found." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sobivaid projektifaile ei leitud."
+          }
+        }
+      }
+    },
+    "No explicit local assignment found" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kohalikest andmetest ei leitud otsest seost projektiga"
+          }
+        }
+      }
+    },
+    "No Git marker at this folder" : {
+      "comment" : "Text describing a Git kind when there is no Git marker in the folder.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Selles kaustas pole Giti tunnust"
+          }
+        }
+      }
+    },
+    "No known issues" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Teadaolevaid probleeme pole"
+          }
+        }
+      }
+    },
+    "No known issues in checked paths" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kontrollitud failiteedel pole teadaolevaid probleeme"
+          }
+        }
+      }
+    },
+    "No local root recorded" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kohalikku juurkausta pole salvestatud"
+          }
+        }
+      }
+    },
+    "No matches" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vasteid pole"
+          }
+        }
+      }
+    },
+    "No matching build or archive entries." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sobivaid järke ega arhiive ei leitud."
+          }
+        }
+      }
+    },
+    "No measured data for this selection." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Selle valiku kohta pole mõõtmisandmeid."
+          }
+        }
+      }
+    },
+    "No observed changes in 180 days" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Viimase 180 päeva jooksul ei tuvastatud muudatusi"
+          }
+        }
+      }
+    },
+    "No readable conversation. Check the file format, scan scope and size limit." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vestlust ei saanud lugeda. Kontrolli failivormingut, skannimisala ja suurusepiirangut."
+          }
+        }
+      }
+    },
+    "No reader issues reported." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Lugemisprobleeme ei tuvastatud."
+          }
+        }
+      }
+    },
+    "No recorded folders" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Salvestatud kaustu pole"
+          }
+        }
+      }
+    },
+    "No repeated nonempty files found." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Korduvaid mittetühje faile ei leitud."
+          }
+        }
+      }
+    },
+    "No verified repositories match the current filter." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ükski kontrollitud hoidla ei vasta praegusele filtrile."
+          }
+        }
+      }
+    },
+    "Node.js package manifest" : {
+      "comment" : "Displayed when a node.js package manifest is found.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Node.js-i paketi manifest"
+          }
+        }
+      }
+    },
+    "Not found in common locations on this Mac: %@" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Selle Maci tavapärastest asukohtadest ei leitud järgmist: %@"
+          }
+        }
+      }
+    },
+    "Not in this Git index" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Puudub sellest Giti indeksist"
+          }
+        }
+      }
+    },
+    "Observed %@" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kontrollitud %@"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Väljas"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "Old build candidates: %lld · %@ logical" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Old build candidates: %1$lld · %2$@ logical"
+          }
+        },
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vanu järke: %1$lld · Loogiline maht: %2$@"
+          }
+        }
+      }
+    },
+    "Only content absent from HEAD" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ainult HEAD-ist puuduv sisu"
+          }
+        }
+      }
+    },
+    "Only in first" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ainult esimeses"
+          }
+        }
+      }
+    },
+    "Only in second" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ainult teises"
+          }
+        }
+      }
+    },
+    "Only the first 500 declarations were checked." : {
+      "comment" : "A message indicating that only the first 500 declarations were checked.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kontrolliti ainult 500 esimest deklaratsiooni."
+          }
+        }
+      }
+    },
+    "Open a Codex log from Sessions or import ChatGPT JSON. Messages and folder links stay in memory until cleared or the window session ends." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ava seansside vaatest Codexi logi või impordi ChatGPT JSON-fail. Sõnumid ja kaustaseosed jäävad mällu, kuni need kustutad või akna sulged."
+          }
+        }
+      }
+    },
+    "Operation could not finish" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Toimingut ei saanud lõpule viia"
+          }
+        }
+      }
+    },
+    "Optional external dependencies" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Valikulised välised sõltuvused"
+          }
+        }
+      }
+    },
+    "Original: %@ · Stored: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Original: %1$@ · Stored: %2$@"
+          }
+        },
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Algne maht: %1$@ · Salvestatud maht: %2$@"
+          }
+        }
+      }
+    },
+    "Outside scan scope" : {
+      "comment" : "Text describing a file's presence when it is not within the scope of the current scan.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Väljaspool skannimisala"
+          }
+        }
+      }
+    },
+    "Over 30 days ago" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Rohkem kui 30 päeva tagasi"
+          }
+        }
+      }
+    },
+    "Over 90 days ago" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Rohkem kui 90 päeva tagasi"
+          }
+        }
+      }
+    },
+    "Over 180 days ago" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Rohkem kui 180 päeva tagasi"
+          }
+        }
+      }
+    },
+    "Overlaps a referenced path" : {
+      "comment" : "Display name for an evidence type indicating a path overlaps a referenced path.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kattub viidatud failiteega"
+          }
+        }
+      }
+    },
+    "Overview" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ülevaade"
+          }
+        }
+      }
+    },
+    "Partial" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Osaline"
+          }
+        }
+      }
+    },
+    "Partial measurement" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Osaline mõõtmine"
+          }
+        }
+      }
+    },
+    "Path absent from HEAD" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Failitee puudub HEAD-ist"
+          }
+        }
+      }
+    },
+    "Path references" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Viited failiteedele"
+          }
+        }
+      }
+    },
+    "Path status unknown" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Failitee olek on teadmata"
+          }
+        }
+      }
+    },
+    "Possible versions" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Võimalikud versioonid"
+          }
+        }
+      }
+    },
+    "Project collection entry" : {
+      "comment" : "Displayed when a project is found in a project collection.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Projektikogumi kirje"
+          }
+        }
+      }
+    },
+    "Project comparisons" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Projektide võrdlus"
+          }
+        }
+      }
+    },
+    "Project discovery limited to 50,000 entries." : {
+      "comment" : "A message displayed when the project discovery limit is reached.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Projekte otsitakse kuni 50 000 kirje hulgast."
+          }
+        }
+      }
+    },
+    "Project folders" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Projektikaustad"
+          }
+        }
+      }
+    },
+    "Project ID" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Projekti ID"
+          }
+        }
+      }
+    },
+    "Project membership" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seos projektidega"
+          }
+        }
+      }
+    },
+    "Project transfer" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Projekti teisaldamine"
+          }
+        }
+      }
+    },
+    "Projects" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Projektid"
+          }
+        }
+      }
+    },
+    "Python dependency file" : {
+      "comment" : "Display name for a specific evidence type.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Pythoni sõltuvuste fail"
+          }
+        }
+      }
+    },
+    "Read conversation from %@" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Loe vestlust failist %@"
+          }
+        }
+      }
+    },
+    "Read-only audit" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ainult lugemiseks mõeldud audit"
+          }
+        }
+      }
+    },
+    "Reading catalog schemas and project records" : {
+      "comment" : "A description of a diagnostic message.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kataloogiskeemide ja projektikirjete lugemine"
+          }
+        }
+      }
+    },
+    "Reading conversations" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vestluste lugemine"
+          }
+        }
+      }
+    },
+    "Reading local Git objects" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kohalike Giti objektide lugemine"
+          }
+        }
+      }
+    },
+    "Reads local refs with Git. Each blob has one sample path. Historical sizes include other branches and tags. Rewriting history is outside this audit." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Git loeb kohalikke viiteid. Iga failiobjekti kohta kuvatakse üks näidistee. Ajaloo maht hõlmab ka teisi harusid ja märgendeid. Audit ei kirjuta ajalugu ümber."
+          }
+        }
+      }
+    },
+    "Recently modified" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Viimati muudetud"
+          }
+        }
+      }
+    },
+    "Rechecking selected build" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Valitud järgu uuesti kontrollimine"
+          }
+        }
+      }
+    },
+    "Recorded log locations" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Salvestatud logiasukohad"
+          }
+        }
+      }
+    },
+    "Recorded projectless output" : {
+      "comment" : "Displayed when a session contains a projectless output.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Salvestatud projektita väljund"
+          }
+        }
+      }
+    },
+    "Recorded roots: %lld" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld recorded root"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld recorded roots"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld recorded roots"
+                }
+              }
+            }
+          }
+        },
+        "et" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld registreeritud juurkaust"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld registreeritud juurkausta"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%lld registreeritud juurkausta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Referenced project" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Viidatud projekt"
+          }
+        }
+      }
+    },
+    "Refresh Audit" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Värskenda auditit"
+          }
+        }
+      }
+    },
+    "Registered project root" : {
+      "comment" : "Displayed when a project root is registered.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Registreeritud projekti juurkaust"
+          }
+        }
+      }
+    },
+    "Registered projects" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Registreeritud projektid"
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Eemalda"
+          }
+        }
+      }
+    },
+    "Repeated file data" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Korduvad failiandmed"
+          }
+        }
+      }
+    },
+    "Restore…" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Taasta…"
+          }
+        }
+      }
+    },
+    "Restored to %@." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Taastatud asukohta %@."
+          }
+        }
+      }
+    },
+    "Restored to %@. Open the Project folder to review the files." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Taastatud asukohta %@. Failide ülevaatamiseks ava kaust Project."
+          }
+        }
+      }
+    },
+    "Restoring backup" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Varukoopia taastamine"
+          }
+        }
+      }
+    },
+    "Reveal in Finder" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Näita Finderis"
+          }
+        }
+      }
+    },
+    "Review items older than 30 days individually. Moving to Trash does not immediately free space." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kontrolli üle 30 päeva vanuseid üksusi ükshaaval. Prügikasti teisaldamine ei vabasta kohe kettaruumi."
+          }
+        }
+      }
+    },
+    "Review migration findings and scan diagnostics" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vaata üle migratsiooni tulemused ja skannimise diagnostika"
+          }
+        }
+      }
+    },
+    "Review needed" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vajab ülevaatamist"
+          }
+        }
+      }
+    },
+    "Review Scan Locations" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vaata skannimiskohti"
+          }
+        }
+      }
+    },
+    "Review…" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vaata üle…"
+          }
+        }
+      }
+    },
+    "Run an audit to find project folders before exporting." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Enne eksportimist käivita projektikaustade leidmiseks audit."
+          }
+        }
+      }
+    },
+    "Run an audit to select backup sources." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Varundatavate kaustade valimiseks käivita audit."
+          }
+        }
+      }
+    },
+    "Run Audit" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Käivita audit"
+          }
+        }
+      }
+    },
+    "Save outside the project. The ZIP is unencrypted and may contain private data." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Salvesta fail väljapoole projektikausta. ZIP-fail on krüpteerimata ja võib sisaldada privaatseid andmeid."
+          }
+        }
+      }
+    },
+    "Save Project ZIP…" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Salvesta projekti ZIP-fail…"
+          }
+        }
+      }
+    },
+    "Saved to %@." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Salvestatud asukohta %@."
+          }
+        }
+      }
+    },
+    "Saved to %@. Skipped files or folders: %lld." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Saved to %1$@. Skipped files or folders: %2$lld."
+          }
+        },
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Salvestatud asukohta %1$@. Vahele jäetud faile või kaustu: %2$lld."
+          }
+        }
+      }
+    },
+    "Saved workspace hint" : {
+      "comment" : "Displayed when a workspace hint is saved.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Salvestatud vihje tööruumi kohta"
+          }
+        }
+      }
+    },
+    "Saving Markdown" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Markdowni faili salvestamine"
+          }
+        }
+      }
+    },
+    "Scan cancelled. Results are partial." : {
+      "comment" : "A message displayed when the scan is cancelled.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Skannimine katkestati. Tulemused on osalised."
+          }
+        }
+      }
+    },
+    "Scan locations" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Skannimiskohad"
+          }
+        }
+      }
+    },
+    "Scan observations" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Skannimise tähelepanekud"
+          }
+        }
+      }
+    },
+    "Schedule while this window is open" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ajakava selle akna lahtioleku ajal"
+          }
+        }
+      }
+    },
+    "Search titles and messages" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Otsi pealkirjadest ja sõnumitest"
+          }
+        }
+      }
+    },
+    "Select a bar to inspect files. Nested folders overlap." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Failide uurimiseks vali tulp. Ülem- ja alamkaustade mahud kattuvad."
+          }
+        }
+      }
+    },
+    "Select a conversation" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vali vestlus"
+          }
+        }
+      }
+    },
+    "Select a dedicated, private folder on this Mac or a local SSD. Files are unencrypted. Git history, symlinks, external references and common secret and generated files are skipped. Keep all objects and snapshots together." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vali selles Macis või kohalikul SSD-l eraldi privaatne kaust. Failid on krüpteerimata. Giti ajalugu, sümbollingid, välisviited, levinud salajaste andmetega failid ja genereeritud failid jäetakse välja. Hoia kõik objektid ja hetktõmmised koos."
+          }
+        }
+      }
+    },
+    "Select an extracted conversations JSON file up to 128 MiB." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vali lahtipakitud vestluste JSON-fail suurusega kuni 128 MiB."
+          }
+        }
+      }
+    },
+    "Select an item to inspect its evidence." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Üksuse seoste uurimiseks vali üksus."
+          }
+        }
+      }
+    },
+    "Select Folder" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vali kaust"
+          }
+        }
+      }
+    },
+    "Select up to 20 folders" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vali kuni 20 kausta"
+          }
+        }
+      }
+    },
+    "Selected conversations include message text and linked local paths." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Valitud vestlused sisaldavad sõnumite teksti ja seotud kohalikke failiteid."
+          }
+        }
+      }
+    },
+    "Selected folder" : {
+      "comment" : "Display name for a file system entry that is selected by the user.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Valitud kaust"
+          }
+        }
+      }
+    },
+    "Selected sources unavailable. Run an audit and reselect the folders." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Valitud allikad pole saadaval. Käivita audit ja vali kaustad uuesti."
+          }
+        }
+      }
+    },
+    "Selections apply to this window. External volumes and file-provider paths remain references. Folder sizes can overlap." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Valikud kehtivad selles aknas. Väliste ketaste ja failiteenuste asukohad jäävad viideteks. Kaustade mahud võivad kattuda."
+          }
+        }
+      }
+    },
+    "Separate Git directory" : {
+      "comment" : "Display name for a Git kind that has its own Git directory.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Eraldi Giti kaust"
+          }
+        }
+      }
+    },
+    "Session directory depth limit reached." : {
+      "comment" : "A message indicating that the depth of the session directory has been reached.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seansikaustade sügavuspiir on saavutatud."
+          }
+        }
+      }
+    },
+    "Session discovery limit reached." : {
+      "comment" : "A message displayed when the session discovery limit is reached.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seansside otsingupiir on saavutatud."
+          }
+        }
+      }
+    },
+    "Session header" : {
+      "comment" : "Name of the evidence type representing a session header directory.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seansi päis"
+          }
+        }
+      }
+    },
+    "Session header directory" : {
+      "comment" : "Displayed when a session's header directory is found.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seansi päises märgitud kaust"
+          }
+        }
+      }
+    },
+    "Session header unreadable or unsupported." : {
+      "comment" : "A message indicating that the session header is unreadable or unsupported.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seansi päist ei saa lugeda või selle vormingut ei toetata."
+          }
+        }
+      }
+    },
+    "Session ID" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seansi ID"
+          }
+        }
+      }
+    },
+    "Session index" : {
+      "comment" : "Display name for the evidence type \"Session index\".",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seansside indeks"
+          }
+        }
+      }
+    },
+    "Session index unreadable or over size limit." : {
+      "comment" : "A warning that a session index is unreadable or too large.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seansside indeksit ei saa lugeda või see ületab suurusepiirangu."
+          }
+        }
+      }
+    },
+    "Session log found" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seansilogi leitud"
+          }
+        }
+      }
+    },
+    "Session workspace root" : {
+      "comment" : "Displayed when a session's workspace root is being scanned.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seansi tööruumi juurkaust"
+          }
+        }
+      }
+    },
+    "Sessions" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seansid"
+          }
+        }
+      }
+    },
+    "Sessions referencing this path" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sellele failiteele viitavad seansid"
+          }
+        }
+      }
+    },
+    "Shared Git directory" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Giti ühiskaust"
+          }
+        }
+      }
+    },
+    "Showing the first 100 entries." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kuvatakse esimesed 100 kirjet."
+          }
+        }
+      }
+    },
+    "Single or unverified architecture" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Üks arhitektuur või kontrollimata arhitektuur"
+          }
+        }
+      }
+    },
+    "Size" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Suurus"
+          }
+        }
+      }
+    },
+    "Some folders were only partially measured." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Mõne kausta maht mõõdeti vaid osaliselt."
+          }
+        }
+      }
+    },
+    "Some sizes are partial or skipped due to access, scope or scan limits." : {
+      "comment" : "A message displayed when some sizes are partial or skipped.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Juurdepääsu- või skannimispiirangute tõttu mõõdeti mõne kausta maht vaid osaliselt või jäeti mõõtmata."
+          }
+        }
+      }
+    },
+    "Sort by" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sortimisalus"
+          }
+        }
+      }
+    },
+    "Source Mac: %@" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Lähte-Mac: %@"
+          }
+        }
+      }
+    },
+    "Source tools: %@" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Lähtearvuti tööriistad: %@"
+          }
+        }
+      }
+    },
+    "Sources for this audit" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Selle auditi allikad"
+          }
+        }
+      }
+    },
+    "SQLite schemas" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "SQLite’i skeemid"
+          }
+        }
+      }
+    },
+    "SQLite thread record" : {
+      "comment" : "Display name for a specific evidence type.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vestluslõime kirje SQLite’i andmebaasis"
+          }
+        }
+      }
+    },
+    "Starting audit" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Auditi käivitamine"
+          }
+        }
+      }
+    },
+    "Storage" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kettaruum"
+          }
+        }
+      }
+    },
+    "Stored bytes for older or other-branch content: %@" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vanemate versioonide ja teiste harude sisu maht kettal: %@"
+          }
+        }
+      }
+    },
+    "Stored objects and manifests: %@ · Versions: %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Stored objects and manifests: %1$@ · Versions: %2$lld"
+          }
+        },
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Salvestatud objektid ja manifestid: %1$@ · Versioone: %2$lld"
+          }
+        }
+      }
+    },
+    "Swift package manifest" : {
+      "comment" : "Displayed when a Swift package manifest is found.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Swifti paketi manifest"
+          }
+        }
+      }
+    },
+    "Symbolic link" : {
+      "comment" : "Display name for a presence type when the item is a symbolic link.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Sümbollink"
+          }
+        }
+      }
+    },
+    "System versions or architectures differ. Review native dependencies." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Süsteemiversioonid või arhitektuurid erinevad. Kontrolli platvormipõhiseid sõltuvusi."
+          }
+        }
+      }
+    },
+    "Tables: %lld" : {
+      "comment" : "A tooltip for the \"SQLite schemas\" section in the Manager app.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tabeleid: %lld"
+          }
+        }
+      }
+    },
+    "Task directory pattern" : {
+      "comment" : "Displayed when a task directory is found in the file system.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ülesande kausta muster"
+          }
+        }
+      }
+    },
+    "The file includes private messages and linked paths." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Fail sisaldab privaatseid sõnumeid ja seotud failiteid."
+          }
+        }
+      }
+    },
+    "The item changed, contains unmeasured entries or is no longer eligible. Refresh the audit and review it in Finder." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Üksus on muutunud, sisaldab mõõtmata kirjeid või ei vasta enam tingimustele. Värskenda auditit ja vaata üksus Finderis üle."
+          }
+        }
+      }
+    },
+    "These folders have no matching project or session reference in the scanned sources. Missing history, a different account or an unavailable volume can explain a gap." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Skannitud allikates pole nendele kaustadele viitavaid projekte ega seansse. Põhjuseks võib olla puudulik ajalugu, teine konto või kättesaamatu ketas."
+          }
+        }
+      }
+    },
+    "This Mac" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "See Mac"
+          }
+        }
+      }
+    },
+    "Thread project ID" : {
+      "comment" : "Displayed when a project ID is associated with a thread.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vestluslõime projekti ID"
+          }
+        }
+      }
+    },
+    "Thread schema has no supported identifier." : {
+      "comment" : "A warning when a thread's schema has no supported identifier.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vestluslõime andmeskeemis puudub toetatud identifikaator."
+          }
+        }
+      }
+    },
+    "Thread working directory" : {
+      "comment" : "Displayed name for the evidence type \"thread\".",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vestluslõime töökaust"
+          }
+        }
+      }
+    },
+    "Thread working-directory column unavailable." : {
+      "comment" : "A warning when a thread's working directory is unavailable.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vestluslõime töökausta veerg pole saadaval."
+          }
+        }
+      }
+    },
+    "Tool paths on this Mac" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tööriistade asukohad selles Macis"
+          }
+        }
+      }
+    },
+    "Tools not found in common locations" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Tööriistad, mida tavapärastest asukohtadest ei leitud"
+          }
+        }
+      }
+    },
+    "Top 100 files per folder. Index matches indicate tracked paths, not committed file sizes. Pack files can contain deleted history." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Iga kausta 100 suurimat faili. Indeksi vasted näitavad jälgitavaid failiteid. Failide suurus võib Giti salvestatud versioonis erineda. Pakifailid võivad sisaldada kustutatud failide ajalugu."
+          }
+        }
+      }
+    },
+    "Top-level files and folders" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ülemise taseme failid ja kaustad"
+          }
+        }
+      }
+    },
+    "Tracked in Git index" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Giti indeksis jälgitav"
+          }
+        }
+      }
+    },
+    "Transfer" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Teisaldamine"
+          }
+        }
+      }
+    },
+    "Transfer cancelled." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Teisaldamine katkestati."
+          }
+        }
+      }
+    },
+    "Unable to list this folder." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Selle kausta sisu ei saa kuvada."
+          }
+        }
+      }
+    },
+    "Unable to read project files safely." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Projektifaile ei saa turvaliselt lugeda."
+          }
+        }
+      }
+    },
+    "Unarchived" : {
+      "comment" : "Text describing a session archive status when the session is not archived.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Arhiivimata"
+          }
+        }
+      }
+    },
+    "Unchecked" : {
+      "comment" : "Display name for a Git kind that cannot be determined.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kontrollimata"
+          }
+        }
+      }
+    },
+    "Unchecked dependency paths" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kontrollimata sõltuvuste failiteed"
+          }
+        }
+      }
+    },
+    "Unchecked folder" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kontrollimata kaust"
+          }
+        }
+      }
+    },
+    "Unique blobs: %lld · Showing up to 200 by original size" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Unikaalseid andmeobjekte: %lld · Kuvatakse kuni 200 algse mahu järgi"
+          }
+        }
+      }
+    },
+    "Unknown" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Teadmata"
+          }
+        }
+      }
+    },
+    "Unmatched folders" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seoseta kaustad"
+          }
+        }
+      }
+    },
+    "Unmatched in this scan. Ownership remains uncertain." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Selle skannimise käigus seost ei leitud. Kuuluvus on ebaselge."
+          }
+        }
+      }
+    },
+    "Unmeasured" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Mõõtmata"
+          }
+        }
+      }
+    },
+    "Unrecognized session index entries." : {
+      "comment" : "A warning when a session index contains unrecognized entries.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Seansside indeksis on tundmatuid kirjeid."
+          }
+        }
+      }
+    },
+    "Unverified Git marker" : {
+      "comment" : "Display name for a Git kind that cannot be verified.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kontrollimata Giti tunnus"
+          }
+        }
+      }
+    },
+    "Unverified in local node_modules" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kohalikus kaustas node_modules kinnitamata"
+          }
+        }
+      }
+    },
+    "Verified and restored to %@." : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kontrollitud ja taastatud asukohta %@."
+          }
+        }
+      }
+    },
+    "Verify" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kontrolli"
+          }
+        }
+      }
+    },
+    "Verify and Restore…" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Kontrolli ja taasta…"
+          }
+        }
+      }
+    },
+    "Verifying and restoring migration" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Ülekantud andmete kontrollimine ja taastamine"
+          }
+        }
+      }
+    },
+    "Verifying and restoring project" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Projekti kontrollimine ja taastamine"
+          }
+        }
+      }
+    },
+    "Verifying backup" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Varukoopia kontrollimine"
+          }
+        }
+      }
+    },
+    "Version history" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Versiooniajalugu"
+          }
+        }
+      }
+    },
+    "Versioned backups" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Versioonidega varukoopiad"
+          }
+        }
+      }
+    },
+    "View diagnostics (%lld)" : {
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Vaata diagnostikat (%lld)"
+          }
+        }
+      }
+    },
+    "WAL captured" : {
+      "comment" : "Text describing a database that has been backed up with a WAL file.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "WAL-logi kopeeritud"
+          }
+        }
+      }
+    },
+    "Xcode project or workspace" : {
+      "comment" : "Display name for a git evidence type representing an Xcode project or workspace.",
+      "isCommentAutoGenerated" : true,
+      "localizations" : {
+        "et" : {
+          "stringUnit" : {
+            "state" : "machine_translated",
+            "value" : "Xcode’i projekt või tööruum"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.3"
+}

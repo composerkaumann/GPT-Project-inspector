@@ -704,4 +704,21 @@ import CryptoKit
     #expect(throws: (any Error).self) { try item.validateForTrash() }
     #expect(fm.fileExists(atPath: executable.path))
 }
+
+@Test func dashboardMetricsAvoidNestedDoubleCounting() throws {
+    var inventory = Inventory()
+    let timestamp = Date(timeIntervalSince1970: 1_700_000_000)
+    for (path, bytes) in [("/work/app", 200), ("/work/app/module", 100), ("/work/resources", 50)] {
+        inventory.record(path, .registered, project: "app")
+        inventory.folders[path]?.bytes = Int64(bytes)
+    }
+    inventory.folders["/work/app/module"]?.usage.latestChange = timestamp
+    let project = try #require(inventory.projects["app"])
+    let metrics = inventory.metrics(for: project)
+    #expect(metrics.bytes == 250)
+    #expect(metrics.date == timestamp)
+    inventory.folders["/work/app"]?.bytes = nil
+    #expect(inventory.metrics(for: project).bytes == 150)
+    #expect(inventory.metrics(for: Project(id: "unknown")).bytes == nil)
+}
 #endif

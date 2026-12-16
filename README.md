@@ -1,6 +1,14 @@
-# ChatGPT Project Manager
+# Chap
 
-A local, English-language inventory for Apple silicon and Intel Macs. It relates project registrations, session working directories, projectless outputs and Git checkouts. The scanner starts when you select **Run Audit**. You can inspect the evidence on screen and export a redacted JSON report.
+![Chap icon](App/Assets.xcassets/AppIcon.appiconset/Chap-128@1x.png)
+
+A local English and Estonian inventory for Apple silicon and Intel Macs. It relates project registrations, session working directories, projectless outputs and Git checkouts. The scanner starts when you select **Run Audit**. You can inspect the evidence on screen and export a redacted JSON report.
+
+Chap follows the macOS language preference for English or Estonian. The Xcode project, scheme and bundle identifier retain their existing names. The editable app icon is in Design/Chap.svg.
+
+## Dashboard
+
+Run an audit to compare the largest folders. Switch between all measured files and Git storage, then select a bar to inspect the matching folder in Disk Usage. Expand a migration status to open a project. Projects and Folders support sorting by name, logical size and latest measured file change. A measured parent includes its nested roots. Incomplete measurements can understate sizes and miss newer changes.
 
 ## Build and run
 
@@ -23,7 +31,7 @@ xcodebuild -project ChatGPTProjectManager.xcodeproj -scheme ChatGPTProjectManage
   -destination 'platform=macOS' -derivedDataPath build test
 ~~~~
 
-The app is at **build/Build/Products/Release/ChatGPT Project Manager.app**. The default local signature is ad hoc. Build from source on another Mac for a local development copy. Distribution with Developer ID and notarization requires a separate signing workflow.
+The app is at **build/Build/Products/Release/Chap.app**. The default local signature is ad hoc. Build from source on another Mac for a local development copy. Distribution with Developer ID and notarization requires a separate signing workflow.
 
 The Swift package offers the same scanner without a window. The CLI writes the redacted report to standard output. Each option accepts an absolute path. Folder selections are specific to the current run.
 

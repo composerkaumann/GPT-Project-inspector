@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 @main
 struct ManagerApp: App {
     var body: some Scene {
-        Window("ChatGPT Project Manager", id: "inventory") {
+        Window("Chap", id: "inventory") {
             ManagerView().frame(minWidth: 910, minHeight: 580)
         }
         .defaultSize(width: 1160, height: 740)
@@ -19,6 +19,22 @@ enum Page: String, CaseIterable, Identifiable {
     case overview = "Overview", projects = "Projects", sessions = "Sessions", folders = "Folders"
     case unmatched = "Unmatched folders", diagnostics = "Diagnostics", locations = "Scan locations"
     var id: Self { self }
+    var title: String {
+        switch self {
+        case .disk: String(localized: "Disk Usage")
+        case .backups: String(localized: "Backups")
+        case .duplicates: String(localized: "Duplicates")
+        case .conversations: String(localized: "Conversations")
+        case .migration: String(localized: "Migration Assistant")
+        case .overview: String(localized: "Overview")
+        case .projects: String(localized: "Projects")
+        case .sessions: String(localized: "Sessions")
+        case .folders: String(localized: "Folders")
+        case .unmatched: String(localized: "Unmatched folders")
+        case .diagnostics: String(localized: "Diagnostics")
+        case .locations: String(localized: "Scan locations")
+        }
+    }
     var icon: String {
         switch self {
         case .disk: return "internaldrive"
@@ -64,10 +80,10 @@ final class AuditModel: ObservableObject {
     func scan() {
         guard !running else { return }
         let config = roots
-        running = true; status = "Starting audit"
+        running = true; status = String(localized: "Starting audit")
         job = Task.detached(priority: .userInitiated) {
             let value = Auditor.scan(config, cancelled: { Task.isCancelled }) { message in
-                Task { @MainActor in if self.running { self.status = message } }
+                Task { @MainActor in if self.running { self.status = localizedAuditMessage(message) } }
             }
             await MainActor.run {
                 self.inventory = value; self.running = false; self.status = ""; self.job = nil
@@ -183,7 +199,7 @@ final class AuditModel: ObservableObject {
     func pick(_ edit: (URL) -> Void) {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true; panel.canChooseFiles = false
-        panel.prompt = "Select Folder"
+        panel.prompt = String(localized: "Select Folder")
         if panel.runModal() == .OK, let url = panel.url {
             edit(url.standardizedFileURL); inventory = nil
         }
@@ -262,7 +278,7 @@ final class AuditModel: ObservableObject {
     func export() {
         guard let inventory else { return }
         let panel = NSSavePanel()
-        panel.title = "Export Redacted Audit"
+        panel.title = String(localized: "Export Redacted Audit")
         panel.allowedContentTypes = [.json]
         panel.nameFieldStringValue = "audit-" + String(UUID().uuidString.prefix(8)) + ".json"
         panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
@@ -278,6 +294,9 @@ struct ManagerView: View {
     @State private var page: Page? = .overview
     @State private var query = ""
     @State private var selected: String?
+    @State private var order = InventoryOrder.name
+    @State private var diskFilter = ""
+    @State private var dashboardSelection: String?
     private var audit: Inventory { model.inventory ?? Inventory() }
 
     var body: some View {
@@ -300,9 +319,9 @@ struct ManagerView: View {
                 }
                 content
             }
-            .navigationTitle((page ?? .overview).rawValue)
+            .navigationTitle((page ?? .overview).title)
             .toolbar {
-                Button { model.scan() } label: { Label(model.inventory == nil ? "Run Audit" : "Refresh Audit", systemImage: "arrow.clockwise") }
+                Button { model.scan() } label: { Label(model.inventory == nil ? String(localized: "Run Audit") : String(localized: "Refresh Audit"), systemImage: "arrow.clockwise") }
                     .disabled(model.running)
                 Button { model.restoreProject() } label: { Label("Import Project", systemImage: "square.and.arrow.down") }
                     .disabled(model.running)
@@ -325,12 +344,17 @@ struct ManagerView: View {
         .alert("Project transfer", isPresented: Binding(get: { model.transferResult != nil }, set: { _ in model.transferResult = nil })) {
             Button("OK") { model.transferResult = nil }
         } message: { Text(model.transferResult ?? "") }
-        .onChange(of: page) { _, _ in query = ""; selected = nil }
+        .onChange(of: page) { _, next in
+            query = ""
+            selected = next == .projects ? dashboardSelection : nil
+            dashboardSelection = nil
+            if next != .disk { diskFilter = "" }
+        }
         .alert("Operation could not finish", isPresented: Binding(get: { model.error != nil }, set: { _ in model.error = nil })) {
             Button("OK") { model.error = nil }
         } message: { Text(model.error ?? "") }
     }
-    private func nav(_ item: Page) -> some View { Label(item.rawValue, systemImage: item.icon).tag(item) }
+    private func nav(_ item: Page) -> some View { Label(item.title, systemImage: item.icon).tag(item) }
 
     @ViewBuilder private var content: some View {
         if page == .backups { BackupView() }
@@ -350,7 +374,7 @@ struct ManagerView: View {
         } else {
             switch page ?? .overview {
             case .overview: overview
-            case .disk: DiskBrowser(audit: audit).id(audit.date)
+            case .disk: DiskBrowser(audit: audit, filter: diskFilter).id(audit.date)
             case .duplicates: DuplicateBrowser().id(audit.date)
             case .diagnostics: diagnostics
             default: inventoryList
@@ -361,14 +385,21 @@ struct ManagerView: View {
     private var overview: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Text("Local inventory").font(.largeTitle.weight(.semibold))
+                Label("Dashboard", systemImage: "square.grid.2x2.fill").font(.largeTitle.weight(.semibold))
                 Text("Observed \(audit.date.formatted(date: .abbreviated, time: .standard))").foregroundStyle(.secondary)
                 HStack(spacing: 12) {
-                    stat("Projects", audit.projects.count, .projects)
-                    stat("Sessions", audit.sessions.count, .sessions)
-                    stat("Folders", audit.folders.count, .folders)
+                    stat(String(localized: "Projects"), audit.projects.count, .projects)
+                    stat(String(localized: "Sessions"), audit.sessions.count, .sessions)
+                    stat(String(localized: "Folders"), audit.folders.count, .folders)
                 }
-                Divider()
+                DashboardStorage(audit: audit) { path in
+                    diskFilter = path
+                    page = .disk
+                }
+                DashboardChecks(audit: audit) { id in
+                    dashboardSelection = id
+                    page = .projects
+                }
                 Button { page = .disk } label: {
                     Label("Disk usage, large Git files and old builds", systemImage: "internaldrive")
                 }
@@ -388,19 +419,19 @@ struct ManagerView: View {
     private func stat(_ label: String, _ number: Int, _ destination: Page) -> some View {
         Button { page = destination } label: {
             VStack(alignment: .leading, spacing: 8) {
-                Label(label, systemImage: destination.icon).foregroundStyle(.secondary)
+                Label(label, systemImage: destination.icon).foregroundStyle(Color.accentColor)
                 Text(number.formatted()).font(.system(size: 32, weight: .medium, design: .rounded)).monospacedDigit()
             }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
-                .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 10))
+                .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
         }.buttonStyle(.plain)
     }
 
     private var locations: some View {
         Form {
             Section("Sources for this audit") {
-                root("Codex state", model.roots.codex) { model.roots.codex = $0 }
-                root("Documents", model.roots.documents) { model.roots.documents = $0 }
-                root("Application Support", model.roots.support) { model.roots.support = $0 }
+                root(String(localized: "Codex state"), model.roots.codex) { model.roots.codex = $0 }
+                root(String(localized: "Documents"), model.roots.documents) { model.roots.documents = $0 }
+                root(String(localized: "Application Support"), model.roots.support) { model.roots.support = $0 }
             }
             Section("Additional project folders") {
                 ForEach(model.roots.additional, id: \.path) { url in
@@ -424,35 +455,63 @@ struct ManagerView: View {
         }
     }
 
-    private struct Item: Identifiable { let id: String, title: String, subtitle: String }
+    private struct Item: Identifiable {
+        let id: String, title: String, subtitle: String
+        var size: Int64?
+        var date: Date?
+        var check: MigrationCheck?
+    }
     private var items: [Item] {
         let rows: [Item]
         switch page {
         case .projects:
-            rows = audit.projects.values.map { Item(id: $0.id, title: $0.name.isEmpty ? $0.id : $0.name,
-                                                  subtitle: "\($0.roots.count) recorded roots") }
+            rows = audit.projects.values.map { project in
+                let metrics = audit.metrics(for: project)
+                return Item(id: project.id, title: project.name.isEmpty ? project.id : project.name,
+                            subtitle: String(localized: "Recorded roots: \(project.roots.count)"),
+                            size: metrics.bytes, date: metrics.date, check: audit.migrationCheck(for: project))
+            }
         case .sessions:
-            rows = audit.sessions.values.map { Item(id: $0.id, title: $0.id, subtitle: $0.archives.contains(true) ? "Has archive evidence" : ($0.records.contains(.log) ? "Session log found" : "Catalog reference")) }
+            rows = audit.sessions.values.map { Item(id: $0.id, title: $0.id, subtitle: $0.archives.contains(true) ? String(localized: "Has archive evidence") : ($0.records.contains(.log) ? String(localized: "Session log found") : String(localized: "Catalog reference"))) }
         default:
             rows = audit.folders.values.filter { page != .unmatched || $0.candidate }.map {
-                Item(id: $0.path, title: URL(fileURLWithPath: $0.path).lastPathComponent, subtitle: $0.path)
+                Item(id: $0.path, title: URL(fileURLWithPath: $0.path).lastPathComponent, subtitle: $0.path, size: $0.bytes, date: $0.usage.latestChange)
             }
         }
         return rows.filter { query.isEmpty || [$0.id,$0.title,$0.subtitle].contains(where: { $0.localizedCaseInsensitiveContains(query) }) }
-            .sorted { ($0.title,$0.id) < ($1.title,$1.id) }
+            .sorted { a, b in
+                if order == .size && a.size != b.size { return (a.size ?? -1) > (b.size ?? -1) }
+                if order == .date && a.date != b.date { return (a.date ?? .distantPast) > (b.date ?? .distantPast) }
+                let match = a.title.localizedStandardCompare(b.title)
+                return match == .orderedSame ? a.id < b.id : match == .orderedAscending
+            }
     }
 
     private var inventoryList: some View {
         HSplitView {
             VStack(spacing: 0) {
                 TextField("Filter inventory", text: $query).textFieldStyle(.roundedBorder).padding(10)
+                if page != .sessions {
+                    Picker("Sort by", selection: $order) {
+                        Text("Name").tag(InventoryOrder.name)
+                        Text("Largest first").tag(InventoryOrder.size)
+                        Text("Recently modified").tag(InventoryOrder.date)
+                    }.padding(.horizontal, 10).padding(.bottom, 8)
+                }
                 let rows = items
                 if rows.isEmpty {
                     ContentUnavailableView("No matches", systemImage: "magnifyingglass").frame(maxHeight: .infinity)
                 } else {
                     List(rows, selection: $selected) { row in
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(row.title).lineLimit(1).truncationMode(.middle)
+                            HStack {
+                                if let check = row.check { CheckBadge(check: check) }
+                                Text(row.title).lineLimit(1).truncationMode(.middle)
+                            }
+                            HStack {
+                                if let size = row.size { Text(size, format: .byteCount(style: .file)) }
+                                if let date = row.date { Text(date, format: .dateTime.year().month().day()) }
+                            }.font(.caption).foregroundStyle(.secondary)
                             Text(row.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                         }.tag(row.id)
                     }
@@ -467,8 +526,8 @@ struct ManagerView: View {
         if let id = selected {
             VStack(alignment: .leading, spacing: 18) {
                 if page == .projects, let p = audit.projects[id] {
-                    Text(p.name.isEmpty ? "Referenced project" : p.name).font(.title2.bold()).textSelection(.enabled)
-                    field("Project ID", [id])
+                    Text(p.name.isEmpty ? String(localized: "Referenced project") : p.name).font(.title2.bold()).textSelection(.enabled)
+                    field(String(localized: "Project ID"), [id])
                     MigrationSummary(check: audit.migrationCheck(for: p))
                     ForEach(model.chats.filter { !$0.roots.isDisjoint(with: p.roots) }) { chat in
                         Button {
@@ -489,18 +548,18 @@ struct ManagerView: View {
                             field(String(localized: "Unchecked folder"), [path])
                         }
                     }
-                    field("Cloud backing", [p.backing ? "Local metadata contains a backing reference" : "Unknown"])
-                    field("Assigned sessions", audit.sessions.values.filter { $0.projects[id] != nil }.map(\.id).sorted())
-                    field("Catalog sources", p.sources.sorted())
+                    field(String(localized: "Cloud backing"), [p.backing ? String(localized: "Local metadata contains a backing reference") : String(localized: "Unknown")])
+                    field(String(localized: "Assigned sessions"), audit.sessions.values.filter { $0.projects[id] != nil }.map(\.id).sorted())
+                    field(String(localized: "Catalog sources"), p.sources.sorted())
                 } else if page == .sessions, let s = audit.sessions[id] {
-                    field("Session ID", [id])
-                    field("Evidence", s.records.map(\.rawValue).sorted())
-                    field("Archive markers", s.archives.isEmpty ? ["Unknown"] : s.archives.map { $0 ? "Archived" : "Unarchived" }.sorted())
-                    field("Project membership", s.projects.isEmpty ? ["No explicit local assignment found"] : s.projects.keys.sorted().map { p in
-                        "\(audit.projects[p]?.name.nonEmpty ?? p) · \(s.projects[p]!.map(\.rawValue).sorted().joined(separator: ", "))"
+                    field(String(localized: "Session ID"), [id])
+                    field(String(localized: "Evidence"), s.records.map(\.displayName).sorted())
+                    field(String(localized: "Archive markers"), s.archives.isEmpty ? [String(localized: "Unknown")] : s.archives.map { $0 ? String(localized: "Archived") : String(localized: "Unarchived") }.sorted())
+                    field(String(localized: "Project membership"), s.projects.isEmpty ? [String(localized: "No explicit local assignment found")] : s.projects.keys.sorted().map { p in
+                        "\(audit.projects[p]?.name.nonEmpty ?? p) · \(s.projects[p]!.map(\.displayName).sorted().joined(separator: ", "))"
                     })
-                    field("Path references", s.paths.keys.sorted().map { "\($0)\n\(s.paths[$0]!.map(\.rawValue).sorted().joined(separator: ", "))" })
-                    field("Recorded log locations", s.logs.sorted())
+                    field(String(localized: "Path references"), s.paths.keys.sorted().map { "\($0)\n\(s.paths[$0]!.map(\.displayName).sorted().joined(separator: ", "))" })
+                    field(String(localized: "Recorded log locations"), s.logs.sorted())
                     ForEach(s.logs.sorted(), id: \.self) { path in
                         Button("Read conversation from \(URL(fileURLWithPath: path).lastPathComponent)") {
                             let home = model.roots.codex
@@ -511,10 +570,10 @@ struct ManagerView: View {
                             }
                         }.disabled(model.running)
                     }
-                    field("Evidence sources", s.sources.sorted())
+                    field(String(localized: "Evidence sources"), s.sources.sorted())
                 } else if let f = audit.folders[id] {
                     FolderOverview(f: f).id(f.path)
-                    field("Registered projects", f.projects.sorted().map { audit.projects[$0]?.name.nonEmpty ?? $0 })
+                    field(String(localized: "Registered projects"), f.projects.sorted().map { audit.projects[$0]?.name.nonEmpty ?? $0 })
                     if f.candidate { Text("Unmatched in this scan. Ownership remains uncertain.").foregroundStyle(.secondary) }
                 }
             }
@@ -526,7 +585,7 @@ struct ManagerView: View {
             Section("Scan observations") {
                 if audit.diagnostics.isEmpty { Text("No reader issues reported.") }
                 ForEach(audit.diagnostics) { issue in
-                    VStack(alignment: .leading) { Text(issue.message); Text(issue.path).font(.caption).foregroundStyle(.secondary) }.textSelection(.enabled)
+                    VStack(alignment: .leading) { Text(localizedAuditMessage(issue.message)); Text(issue.path).font(.caption).foregroundStyle(.secondary) }.textSelection(.enabled)
                 }
             }
             Section("SQLite schemas") {
@@ -536,7 +595,7 @@ struct ManagerView: View {
                             field(t, [schema.tables[t]!.joined(separator: ", ")]).padding(.vertical, 3)
                         }
                     } label: { field(URL(fileURLWithPath: schema.path).lastPathComponent,
-                                     [schema.path, "\(schema.tables.count) tables · \(schema.wal ? "WAL captured" : "Main file only")"]) }
+                                     [schema.path, String(localized: "Tables: \(schema.tables.count)") + " · " + (schema.wal ? String(localized: "WAL captured") : String(localized: "Main file only"))]) }
                 }
             }
         }
@@ -560,8 +619,8 @@ private struct FolderOverview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            field("Folder", [f.path, f.presence.rawValue])
-            field("Evidence", f.evidence.map(\.rawValue).sorted())
+            field(String(localized: "Folder"), [f.path, f.presence.displayName])
+            field(String(localized: "Evidence"), f.evidence.map(\.displayName).sorted())
             EnvironmentFindings(folder: f)
             if !f.dependencies.isEmpty {
                 field(String(localized: "Dependency declarations"), f.dependencies)
@@ -575,10 +634,10 @@ private struct FolderOverview: View {
             if !f.uncheckedReferences.isEmpty {
                 field(String(localized: "Unchecked dependency paths"), f.uncheckedReferences)
             }
-            field("Size", [(f.bytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "Unmeasured") + (f.partial ? " · partial" : "")])
-            field("Git at this path", [f.git.rawValue, f.branch].filter { !$0.isEmpty })
-            if !f.gitReference.isEmpty { field("Git directory pointer", [f.gitReference]) }
-            if !f.gitCommon.isEmpty { field("Shared Git directory", [f.gitCommon]) }
+            field(String(localized: "Size"), [(f.bytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? String(localized: "Unmeasured")) + (f.partial ? " · " + String(localized: "Partial") : "")])
+            field(String(localized: "Git at this path"), [f.git.displayName, f.branch].filter { !$0.isEmpty })
+            if !f.gitReference.isEmpty { field(String(localized: "Git directory pointer"), [f.gitReference]) }
+            if !f.gitCommon.isEmpty { field(String(localized: "Shared Git directory"), [f.gitCommon]) }
             if f.presence == .directory && !f.evidence.contains(.system) {
                 ProjectExportControls(folder: f)
                 RootFiles(path: f.path)
@@ -1017,7 +1076,7 @@ private struct DiskBrowser: View {
     let audit: Inventory
     @State private var days = 0
     @State private var minimum = 10
-    @State private var filter = ""
+    @State var filter: String
 
     var body: some View {
         let rows = (audit.xcodeUsage + audit.folders.values.filter { $0.bytes != nil })
@@ -1299,3 +1358,216 @@ private struct HistorySection: View {
         }
     }
 }
+
+private enum InventoryOrder { case name, size, date }
+
+private struct CheckBadge: View {
+    let check: MigrationCheck
+
+    var body: some View {
+        switch check {
+        case .missing:
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red).accessibilityLabel("Missing files")
+        case .review:
+            Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange).accessibilityLabel("Review needed")
+        case .noRoots:
+            Image(systemName: "questionmark.folder").foregroundStyle(.secondary).accessibilityLabel("No recorded folders")
+        case .noKnownIssues:
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel("No known issues")
+        }
+    }
+}
+
+private struct DashboardStorage: View {
+    let audit: Inventory
+    let open: (String) -> Void
+    @State private var gitOnly = false
+
+    private func size(_ row: Folder) -> Int64 { gitOnly ? row.usage.git : row.bytes ?? 0 }
+
+    var body: some View {
+        let rows = (Array(audit.folders.values) + audit.xcodeUsage)
+            .filter { size($0) > 0 }.sorted { size($0) > size($1) }
+        GroupBox {
+            VStack(alignment: .leading, spacing: 12) {
+                Picker("Storage", selection: $gitOnly) {
+                    Text("All files").tag(false)
+                    Text("Git storage").tag(true)
+                }.pickerStyle(.segmented)
+                if let first = rows.first {
+                    ForEach(rows.prefix(6)) { row in
+                        Button { open(row.path) } label: {
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack {
+                                    Text(verbatim: row.path).lineLimit(1).truncationMode(.middle)
+                                    Spacer()
+                                    if row.partial { Text("Partial").foregroundStyle(.orange) }
+                                    Text(size(row), format: .byteCount(style: .file)).monospacedDigit()
+                                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                                }
+                                ProgressView(value: Double(size(row)), total: Double(size(first)))
+                                    .tint(gitOnly ? .orange : .teal)
+                            }.contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                    }
+                    Text("Select a bar to inspect files. Nested folders overlap.").font(.caption).foregroundStyle(.secondary)
+                } else { Text("No measured data for this selection.") }
+            }.padding(10)
+        } label: { Label("Largest folders", systemImage: "chart.bar.fill") }
+    }
+}
+
+private struct DashboardChecks: View {
+    let audit: Inventory
+    let open: (String) -> Void
+
+    var body: some View {
+        let projects = audit.projects.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        let grouped = Dictionary(grouping: projects) { audit.migrationCheck(for: $0) }
+        GroupBox {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach([MigrationCheck.missing, .review, .noRoots, .noKnownIssues], id: \.self) { check in
+                    let matches = grouped[check] ?? []
+                    DisclosureGroup {
+                        ForEach(matches) { project in
+                            Button { open(project.id) } label: {
+                                Text(verbatim: project.name.isEmpty ? project.id : project.name)
+                            }.buttonStyle(.link)
+                        }
+                    } label: {
+                        HStack {
+                            CheckBadge(check: check)
+                            switch check {
+                            case .missing: Text("Missing files")
+                            case .review: Text("Review needed")
+                            case .noRoots: Text("No recorded folders")
+                            case .noKnownIssues: Text("No known issues")
+                            }
+                            Spacer()
+                            Text(matches.count, format: .number).monospacedDigit()
+                        }
+                    }
+                }
+            }.padding(10)
+        } label: { Label("Migration readiness", systemImage: "checklist") }
+    }
+}
+
+private extension Evidence {
+    var displayName: String {
+        switch self {
+        case .overlap: String(localized: "Overlaps a referenced path")
+        case .registered: String(localized: "Registered project root")
+        case .thread: String(localized: "Thread working directory")
+        case .header: String(localized: "Session header directory")
+        case .runtimeRoot: String(localized: "Session workspace root")
+        case .output: String(localized: "Recorded projectless output")
+        case .hint: String(localized: "Saved workspace hint")
+        case .managed: String(localized: "Managed project directory")
+        case .task: String(localized: "Task directory pattern")
+        case .collection: String(localized: "Project collection entry")
+        case .marker: String(localized: "Git marker under selected folder")
+        case .xcode: String(localized: "Xcode project or workspace")
+        case .swiftPackage: String(localized: "Swift package manifest")
+        case .python: String(localized: "Python dependency file")
+        case .node: String(localized: "Node.js package manifest")
+        case .rust: String(localized: "Cargo manifest")
+        case .docker: String(localized: "Docker configuration")
+        case .extra: String(localized: "Selected folder")
+        case .system: String(localized: "Application storage")
+        case .worktree: String(localized: "Git worktree registration")
+        case .index: String(localized: "Session index")
+        case .assignment: String(localized: "Desktop project assignment")
+        case .dbMembership: String(localized: "Thread project ID")
+        case .projectless: String(localized: "Desktop projectless list")
+        case .log: String(localized: "Session header")
+        case .state: String(localized: "SQLite thread record")
+        }
+    }
+}
+
+private extension Presence {
+    var displayName: String {
+        switch self {
+        case .directory: String(localized: "Directory present")
+        case .missing: String(localized: "Missing at recorded path")
+        case .uninspected: String(localized: "Outside scan scope")
+        case .link: String(localized: "Symbolic link")
+        case .unknown: String(localized: "Access or type unverified")
+        }
+    }
+}
+
+private extension GitKind {
+    var displayName: String {
+        switch self {
+        case .unknown: String(localized: "Unchecked")
+        case .absent: String(localized: "No Git marker at this folder")
+        case .checkout: String(localized: "Git checkout")
+        case .linked: String(localized: "Linked worktree")
+        case .separate: String(localized: "Separate Git directory")
+        case .unresolved: String(localized: "Unverified Git marker")
+        }
+    }
+}
+
+// Keep stable English diagnostic keys in redacted reports while localizing the app.
+private func localizedAuditMessage(_ message: String) -> String {
+    switch message {
+    case "Reading catalog schemas and project records": String(localized: "Reading catalog schemas and project records")
+    case "Matching session headers and desktop references": String(localized: "Matching session headers and desktop references")
+    case "Checking project directories and Git registrations": String(localized: "Checking project directories and Git registrations")
+    case "Scan cancelled. Results are partial.": String(localized: "Scan cancelled. Results are partial.")
+    case "Directory could not be listed.": String(localized: "Directory could not be listed.")
+    case "Catalog changed during capture. Refresh to retry.": String(localized: "Catalog changed during capture. Refresh to retry.")
+    case "Catalog row limit reached. Coverage is partial.": String(localized: "Catalog row limit reached. Coverage is partial.")
+    case "Catalog unreadable or schema unsupported. Coverage is partial.": String(localized: "Catalog unreadable or schema unsupported. Coverage is partial.")
+    case "Desktop setting has an unsupported value.": String(localized: "Desktop setting has an unsupported value.")
+    case "Thread working-directory column unavailable.": String(localized: "Thread working-directory column unavailable.")
+    case "Thread schema has no supported identifier.": String(localized: "Thread schema has no supported identifier.")
+    case "Desktop settings copies differ. SQLite values take precedence.": String(localized: "Desktop settings copies differ. SQLite values take precedence.")
+    case "Desktop JSON unavailable or unsupported.": String(localized: "Desktop JSON unavailable or unsupported.")
+    case "Desktop project key mismatch.": String(localized: "Desktop project key mismatch.")
+    case "Unrecognized session index entries.": String(localized: "Unrecognized session index entries.")
+    case "Session index unreadable or over size limit.": String(localized: "Session index unreadable or over size limit.")
+    case "Session directory depth limit reached.": String(localized: "Session directory depth limit reached.")
+    case "Session header unreadable or unsupported.": String(localized: "Session header unreadable or unsupported.")
+    case "Session discovery limit reached.": String(localized: "Session discovery limit reached.")
+    case "Project discovery limited to 50,000 entries.": String(localized: "Project discovery limited to 50,000 entries.")
+    case "Some sizes are partial or skipped due to access, scope or scan limits.": String(localized: "Some sizes are partial or skipped due to access, scope or scan limits.")
+    case "Only the first 500 declarations were checked.": String(localized: "Only the first 500 declarations were checked.")
+    case "Dependency manifest unreadable, invalid or over 512 KiB.": String(localized: "Dependency manifest unreadable, invalid or over 512 KiB.")
+    case "Binary check limited to 500 entries per directory.": String(localized: "Binary check limited to 500 entries per directory.")
+    case "Measuring local folders": String(localized: "Measuring local folders")
+    case "Checking local paths": String(localized: "Checking local paths")
+    default: message
+    }
+}
+
+#if DEBUG
+#Preview("Chap") {
+    ManagerView().frame(width: 1040, height: 660)
+}
+
+#Preview("Dashboard") {
+    let sample: Inventory = {
+        var audit = Inventory()
+        for (name, bytes) in [("Studio", 2_300_000_000), ("Sketchbook", 850_000_000), ("Notes", 140_000_000)] {
+            let path = "/Developer/" + name
+            audit.record(path, .registered, project: name)
+            audit.projects[name]?.name = name
+            audit.folders[path]?.bytes = Int64(bytes)
+            audit.folders[path]?.presence = .directory
+            audit.folders[path]?.git = .checkout
+            audit.folders[path]?.usage.git = Int64(bytes / 5)
+        }
+        audit.folders["/Developer/Studio"]?.missingReferences = ["/shared"]
+        audit.folders["/Developer/Sketchbook"]?.externalReferences = ["/shared"]
+        return audit
+    }()
+    VStack(alignment: .leading, spacing: 20) {
+        DashboardStorage(audit: sample) { _ in }
+        DashboardChecks(audit: sample) { _ in }
+    }.padding(24).frame(width: 650)
+}
+#endif

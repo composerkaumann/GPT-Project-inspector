@@ -358,6 +358,7 @@ struct DiskUsage {
         }
     }
     var artifacts = [String: Artifact]()
+    var latestChange: Date?
     var derivedData = false
     var files = [File]()
     var allocated: Int64 = 0
@@ -369,6 +370,7 @@ struct DiskUsage {
     var indexChecked = false
 
     mutating func record(_ path: String, bytes: Int64, allocated: Int64, modified: Date, info: stat) {
+        latestChange = max(latestChange ?? modified, modified)
         let parts = path.split(separator: "/")
         let names: Set<String> = ["build", "builds", ".build", "dist", "target", "release", "releases", "debug", "deriveddata"]
         let packages = [".app", ".xcarchive", ".dsym", ".xcresult", ".framework", ".pkg", ".dmg", ".ipa", ".zip"]
