@@ -452,4 +452,63 @@ import Testing
     let restored = destination.appendingPathComponent("Project/Projects/1-large/resource")
     #expect(LocalFiles.statAt(restored.path)?.st_size == Int64(size))
 }
+
+@Test func activeConversationBranchAndMigration() throws {
+    let fm = FileManager.default
+    let base = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: base) }
+    let root = base.appendingPathComponent("app")
+    try fm.createDirectory(at: root, withIntermediateDirectories: true)
+    try Data().write(to: root.appendingPathComponent("main.swift"))
+    let json = base.appendingPathComponent("conversations.json")
+    let content = """
+    [{"title":"Example","current_node":"reply","mapping":{
+      "prompt":{"message":{"author":{"role":"user"},"content":{"content_type":"text","parts":["Private question"]}}},
+      "hidden":{"parent":"prompt","message":{"author":{"role":"user"},"metadata":{"is_visually_hidden_from_conversation":true},"content":{"content_type":"text","parts":["hidden"]}}},
+      "old":{"parent":"prompt","message":{"author":{"role":"assistant"},"content":{"content_type":"text","parts":["discarded"]}}},
+      "reply":{"parent":"hidden","message":{"author":{"role":"assistant"},"content":{"content_type":"text","parts":["Answer"]}}}
+    }}]
+    """
+    try Data(content.utf8).write(to: json)
+    let chats = try ArchivedChat.chatGPT(json)
+    let chat = try #require(chats.first)
+    #expect(chat.messages.map(\.text) == ["Private question", "Answer"])
+    #expect(chat.matches("QUESTION"))
+    #expect(!chat.matches("discarded"))
+    let bundle = base.appendingPathComponent("transfer")
+    let restored = base.appendingPathComponent("restored")
+    _ = try MigrationBundle.export([Folder(path: root.path)], extras: [], chats: chats, to: bundle)
+    try MigrationBundle.restore(bundle, to: restored)
+    let md = restored.appendingPathComponent("Project/Conversations/1.md")
+    #expect(try String(contentsOf: md, encoding: .utf8) == chat.markdown)
+    try Data(content.replacingOccurrences(of: "\"parent\":\"hidden\"", with: "\"parent\":\"reply\"").utf8).write(to: json)
+    #expect(throws: (any Error).self) { try ArchivedChat.chatGPT(json) }
+}
+
+@Test func codexConversationRequiresMatchingHeader() throws {
+    let fm = FileManager.default
+    let home = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: home) }
+    let url = home.appendingPathComponent("sessions/log.jsonl")
+    try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let text = """
+    {"type":"session_meta","payload":{"id":"abc"}}
+    {"type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"internal"}]}}
+    {"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"private prompt"}]}}
+    {"type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"reply"}]}}
+    """
+    try Data(text.utf8).write(to: url)
+    var audit = Inventory()
+    audit.record("/example", .registered, project: "project")
+    audit.membership("abc", "project", .assignment)
+    var session = try #require(audit.sessions["abc"])
+    session.logs.insert(url.path)
+    let chat = try ArchivedChat.codex(url, session: session, inventory: audit, home: home)
+    #expect(chat.roots == ["/example"])
+    #expect(chat.messages.map(\.text) == ["private prompt", "reply"])
+    let report = try audit.redactedReport()
+    #expect(!String(decoding: report, as: UTF8.self).contains("private prompt"))
+    try Data(text.replacingOccurrences(of: "abc", with: "other").utf8).write(to: url)
+    #expect(throws: (any Error).self) { try ArchivedChat.codex(url, session: session, inventory: audit, home: home) }
+}
 #endif

@@ -305,7 +305,7 @@ enum MigrationBundle {
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    static func export(_ folders: [Folder], extras: Set<String>, to destination: URL) throws -> Manifest {
+    static func export(_ folders: [Folder], extras: Set<String>, chats: [ArchivedChat] = [], to destination: URL) throws -> Manifest {
         let tools = Set(folders.flatMap(\.toolPaths).map { URL(fileURLWithPath: $0).lastPathComponent })
         var manifest = Manifest(version: 1, machine: machine, tools: tools.sorted())
         let allowed = Set(folders.flatMap { folder in
@@ -339,6 +339,16 @@ enum MigrationBundle {
                 try visit(url, path: "Project/\(group)/\(index + 1)-\(url.lastPathComponent)")
                 guard manifest.files.count > before else { throw Failure.empty }
             }
+            for (index, chat) in chats.enumerated() {
+                try Task.checkCancellation()
+                let path = "Project/Conversations/\(index + 1).md"
+                let data = Data(chat.markdown.utf8)
+                let file = stage.appendingPathComponent(path)
+                try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try data.write(to: file, options: .withoutOverwriting)
+                let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+                manifest.files.append(Entry(path: path, hash: hash, executable: false))
+            }
             let data = try JSONEncoder().encode(manifest)
             guard data.count <= 64 * 1024 * 1024 else { throw Failure.invalid }
             try data.write(to: stage.appendingPathComponent("migration.json"), options: .withoutOverwriting)
@@ -362,7 +372,8 @@ enum MigrationBundle {
         try publish(destination) { stage in
             for file in manifest.files {
                 guard ProjectArchive.validPath(file.path),
-                      file.path.hasPrefix("Project/Projects/") || file.path.hasPrefix("Project/External/") else {
+                      file.path.hasPrefix("Project/Projects/") || file.path.hasPrefix("Project/External/") ||
+                      (file.path.hasPrefix("Project/Conversations/") && file.path.hasSuffix(".md") && !file.executable) else {
                     throw Failure.invalid
                 }
                 let hash = try copy(bundle.appendingPathComponent(file.path), to: stage.appendingPathComponent(file.path),

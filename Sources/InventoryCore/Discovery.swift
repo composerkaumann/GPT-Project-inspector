@@ -241,3 +241,97 @@ final class Discovery {
     }
 }
 
+
+struct ArchivedChat: Identifiable {
+    struct Message: Identifiable {
+        let id = UUID()
+        let role: String
+        let text: String
+    }
+
+    let id = UUID()
+    let title: String
+    let messages: [Message]
+    var roots: Set<String> = []
+
+    func matches(_ query: String) -> Bool {
+        query.isEmpty || title.localizedCaseInsensitiveContains(query) ||
+        messages.contains { $0.text.localizedCaseInsensitiveContains(query) }
+    }
+
+    var markdown: String {
+        let links = roots.sorted().map { "- " + $0 }.joined(separator: "\n")
+        return "# " + title + "\n\n" + links + "\n\n" +
+            messages.map { "## " + $0.role + "\n\n" + $0.text }.joined(separator: "\n\n") + "\n"
+    }
+
+    private typealias Object = [String: Any]
+
+    static func codex(_ url: URL, session: Session, inventory: Inventory, home: URL) throws -> ArchivedChat {
+        guard session.logs.contains(url.path), url.pathExtension == "jsonl",
+              ["sessions", "archived_sessions"].contains(where: {
+                  LocalFiles.within(url.path, home.appendingPathComponent($0).path)
+              }) else { throw ScanIssue.unsafe }
+        let data = try LocalFiles.read(url, limit: 64 * 1024 * 1024)
+        var messages = [Message]()
+        for (index, line) in data.split(separator: 10).enumerated() {
+            try Task.checkCancellation()
+            guard let event = try JSONSerialization.jsonObject(with: Data(line)) as? Object else { throw ScanIssue.schema }
+            guard let payload = event["payload"] as? Object else {
+                if index == 0 { throw ScanIssue.schema }
+                continue
+            }
+            if index == 0 {
+                guard event["type"] as? String == "session_meta",
+                      (payload["id"] ?? payload["session_id"]) as? String == session.id else { throw ScanIssue.schema }
+            }
+            guard event["type"] as? String == "response_item", payload["type"] as? String == "message",
+                  let role = payload["role"] as? String, ["user", "assistant"].contains(role),
+                  let content = payload["content"] as? [Object] else { continue }
+            let text = content.compactMap { part -> String? in
+                guard let type = part["type"] as? String, ["input_text", "output_text"].contains(type) else { return nil }
+                return part["text"] as? String
+            }.joined(separator: "\n")
+            if !text.isEmpty { messages.append(Message(role: role, text: text)) }
+        }
+        guard !messages.isEmpty else { throw ScanIssue.schema }
+        let roots = session.projects.keys.reduce(into: Set<String>()) { result, id in
+            if let project = inventory.projects[id] { result.formUnion(project.roots) }
+        }
+        return ArchivedChat(title: "Codex · " + session.id, messages: messages, roots: roots)
+    }
+
+    static func chatGPT(_ url: URL) throws -> [ArchivedChat] {
+        let data = try LocalFiles.read(url, limit: 128 * 1024 * 1024)
+        guard let items = try JSONSerialization.jsonObject(with: data) as? [Object] else { throw ScanIssue.schema }
+        var chats = [ArchivedChat]()
+        for item in items {
+            try Task.checkCancellation()
+            guard let mapping = item["mapping"] as? [String: Object], var key = item["current_node"] as? String else { continue }
+            var visited = Set<String>()
+            var messages = [Message]()
+            // Follow only the active branch, never alternate answers or hidden context.
+            while true {
+                guard visited.insert(key).inserted, let node = mapping[key] else { throw ScanIssue.schema }
+                if let message = node["message"] as? Object,
+                   let author = message["author"] as? Object, let role = author["role"] as? String,
+                   ["user", "assistant"].contains(role),
+                   (message["metadata"] as? Object)?["is_visually_hidden_from_conversation"] as? Bool != true,
+                   (message["recipient"] as? String ?? "all") == "all",
+                   let content = message["content"] as? Object,
+                   let type = content["content_type"] as? String, ["text", "multimodal_text"].contains(type),
+                   let parts = content["parts"] as? [Any] {
+                    let text = parts.compactMap { $0 as? String }.joined(separator: "\n")
+                    if !text.isEmpty { messages.append(Message(role: role, text: text)) }
+                }
+                guard let parent = node["parent"] as? String else { break }
+                key = parent
+            }
+            if !messages.isEmpty {
+                chats.append(ArchivedChat(title: item["title"] as? String ?? "ChatGPT", messages: messages.reversed()))
+            }
+        }
+        guard !chats.isEmpty else { throw ScanIssue.schema }
+        return chats
+    }
+}

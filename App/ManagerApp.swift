@@ -12,12 +12,14 @@ struct ManagerApp: App {
 }
 
 enum Page: String, CaseIterable, Identifiable {
+    case conversations = "Conversations"
     case migration = "Migration Assistant"
     case overview = "Overview", projects = "Projects", sessions = "Sessions", folders = "Folders"
     case unmatched = "Unmatched folders", diagnostics = "Diagnostics", locations = "Scan locations"
     var id: Self { self }
     var icon: String {
         switch self {
+        case .conversations: return "bubble.left.and.bubble.right"
         case .migration: return "externaldrive"
         case .overview: return "square.grid.2x2"
         case .projects: return "rectangle.stack"
@@ -32,6 +34,8 @@ enum Page: String, CaseIterable, Identifiable {
 
 @MainActor
 final class AuditModel: ObservableObject {
+    @Published var chats = [ArchivedChat]()
+    @Published var activeChat: UUID?
     @Published var roots = Roots.current
     @Published var inventory: Inventory?
     @Published var running = false
@@ -61,6 +65,29 @@ final class AuditModel: ObservableObject {
         panel.prompt = "Select Folder"
         if panel.runModal() == .OK, let url = panel.url {
             edit(url.standardizedFileURL); inventory = nil
+        }
+    }
+
+    func loadChats(_ read: @escaping @Sendable () throws -> [ArchivedChat]) {
+        guard !running else { return }
+        running = true
+        status = String(localized: "Reading conversations")
+        job = Task.detached(priority: .userInitiated) {
+            let result = Result { try read() }
+            let cancelled = Task.isCancelled
+            await MainActor.run {
+                self.running = false
+                self.job = nil
+                self.status = ""
+                guard !cancelled else { return }
+                switch result {
+                case .success(let chats):
+                    self.chats.append(contentsOf: chats)
+                    self.activeChat = chats.first?.id
+                case .failure:
+                    self.transferResult = String(localized: "No readable conversation. Check the file format, scan scope and size limit.")
+                }
+            }
         }
     }
 
@@ -135,7 +162,7 @@ struct ManagerView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $page) {
-                Section("Inventory") { ForEach([Page.overview,.projects,.sessions,.folders,.unmatched]) { item in nav(item) } }
+                Section("Inventory") { ForEach([Page.overview,.projects,.sessions,.conversations,.folders,.unmatched]) { item in nav(item) } }
                 Section("Transfer") { nav(.migration) }
                 Section("Audit") { ForEach([Page.diagnostics,.locations]) { item in nav(item) } }
             }
@@ -174,7 +201,8 @@ struct ManagerView: View {
     private func nav(_ item: Page) -> some View { Label(item.rawValue, systemImage: item.icon).tag(item) }
 
     @ViewBuilder private var content: some View {
-        if page == .migration { MigrationAssistant().id(model.inventory?.date) }
+        if page == .conversations { ConversationBrowser() }
+        else if page == .migration { MigrationAssistant().id(model.inventory?.date) }
         else if page == .locations { locations }
         else if model.inventory == nil {
             ContentUnavailableView {
@@ -304,6 +332,14 @@ struct ManagerView: View {
                     Text(p.name.isEmpty ? "Referenced project" : p.name).font(.title2.bold()).textSelection(.enabled)
                     field("Project ID", [id])
                     MigrationSummary(check: audit.migrationCheck(for: p))
+                    ForEach(model.chats.filter { !$0.roots.isDisjoint(with: p.roots) }) { chat in
+                        Button {
+                            model.activeChat = chat.id
+                            page = .conversations
+                        } label: {
+                            Label { Text(verbatim: chat.title) } icon: { Image(systemName: "bubble.left") }
+                        }
+                    }
                     ForEach(p.roots.sorted(), id: \.self) { path in
                         if let folder = audit.folders[path] {
                             GroupBox {
@@ -327,6 +363,16 @@ struct ManagerView: View {
                     })
                     field("Path references", s.paths.keys.sorted().map { "\($0)\n\(s.paths[$0]!.map(\.rawValue).sorted().joined(separator: ", "))" })
                     field("Recorded log locations", s.logs.sorted())
+                    ForEach(s.logs.sorted(), id: \.self) { path in
+                        Button("Read conversation from \(URL(fileURLWithPath: path).lastPathComponent)") {
+                            let home = model.roots.codex
+                            let snapshot = audit
+                            page = .conversations
+                            model.loadChats {
+                                [try ArchivedChat.codex(URL(fileURLWithPath: path), session: s, inventory: snapshot, home: home)]
+                            }
+                        }.disabled(model.running)
+                    }
                     field("Evidence sources", s.sources.sorted())
                 } else if let f = audit.folders[id] {
                     FolderOverview(f: f).id(f.path)
@@ -526,6 +572,7 @@ private struct ProjectExportControls: View {
 private struct MigrationAssistant: View {
     @EnvironmentObject private var model: AuditModel
     @State private var selected = Set<String>()
+    @State private var includedChats = Set<UUID>()
     @State private var extras = Set<String>()
     @State private var source: URL?
     @State private var manifest: MigrationBundle.Manifest?
@@ -561,12 +608,24 @@ private struct MigrationAssistant: View {
                     }
                 }
                 Text("Each selection includes its entire eligible subtree. Avoid overlapping folders. Copies are unencrypted. Git history, symlinks, common secrets and generated folders are skipped. External paths need manual relinking.")
+                if !model.chats.isEmpty {
+                    DisclosureGroup("Include private conversations as Markdown") {
+                        Text("Selected conversations include message text and linked local paths.")
+                        ForEach(model.chats) { chat in
+                            Toggle(isOn: Binding(get: { includedChats.contains(chat.id) }, set: { enabled in
+                                if enabled { includedChats.insert(chat.id) }
+                                else { includedChats.remove(chat.id) }
+                            })) { Text(verbatim: chat.title) }
+                        }
+                    }
+                }
                 Button("Export Selection…") {
                     guard let parent = pickFolder() else { return }
                     let target = parent.appendingPathComponent("Migration-" + String(UUID().uuidString.prefix(8)))
                     let included = extras.intersection(available)
+                    let chats = model.chats.filter { includedChats.contains($0.id) }
                     model.transfer(String(localized: "Copying project files")) {
-                        let summary = try MigrationBundle.export(chosen, extras: included, to: target)
+                        let summary = try MigrationBundle.export(chosen, extras: included, chats: chats, to: target)
                         return String(localized: "Copied \(summary.files.count) files to \(target.path). Skipped entries: \(summary.skipped).")
                     }
                 }.disabled(chosen.isEmpty)
@@ -629,5 +688,92 @@ private struct MigrationAssistant: View {
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         return panel.runModal() == .OK ? panel.url : nil
+    }
+}
+
+private struct ConversationBrowser: View {
+    @EnvironmentObject private var model: AuditModel
+    @State private var query = ""
+
+    var body: some View {
+        let matches = model.chats.filter { $0.matches(query) }
+        HSplitView {
+            VStack(alignment: .leading) {
+                Button("Import ChatGPT JSON…") {
+                    let panel = NSOpenPanel()
+                    panel.allowedContentTypes = [.json]
+                    panel.message = String(localized: "Select an extracted conversations JSON file up to 128 MiB.")
+                    guard panel.runModal() == .OK, let url = panel.url else { return }
+                    model.loadChats { try ArchivedChat.chatGPT(url) }
+                }.disabled(model.running)
+                TextField("Search titles and messages", text: $query)
+                List(matches, selection: $model.activeChat) { chat in
+                    Text(verbatim: chat.title).lineLimit(2).tag(chat.id)
+                }
+                Button("Clear from Memory") {
+                    model.activeChat = nil
+                    model.chats.removeAll()
+                }.disabled(model.chats.isEmpty || model.running)
+            }
+            .padding().frame(minWidth: 210, idealWidth: 270, maxWidth: 360)
+            if let chat = matches.first(where: { $0.id == model.activeChat }) {
+                ChatDetail(chat: chat).id(chat.id)
+            } else {
+                ContentUnavailableView {
+                    Label("Select a conversation", systemImage: "bubble.left.and.bubble.right")
+                } description: {
+                    Text("Open a Codex log from Sessions or import ChatGPT JSON. Messages and folder links stay in memory until cleared or the window session ends.")
+                }
+            }
+        }
+    }
+}
+
+private struct ChatDetail: View {
+    @EnvironmentObject private var model: AuditModel
+    let chat: ArchivedChat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(verbatim: chat.title).font(.title2.bold())
+            HStack {
+                Button("Export Markdown…") {
+                    let panel = NSSavePanel()
+                    panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
+                    panel.nameFieldStringValue = "conversation.md"
+                    panel.message = String(localized: "The file includes private messages and linked paths.")
+                    guard panel.runModal() == .OK, let url = panel.url else { return }
+                    model.transfer(String(localized: "Saving Markdown")) {
+                        try Data(chat.markdown.utf8).write(to: url, options: .withoutOverwriting)
+                        return String(localized: "Saved to \(url.path).")
+                    }
+                }.disabled(model.running)
+                Menu("Link project folder") {
+                    ForEach((model.inventory?.folders.values.filter {
+                        $0.presence == .directory && !$0.evidence.contains(.system)
+                    } ?? []).sorted { $0.path < $1.path }) { folder in
+                        Button {
+                            guard let index = model.chats.firstIndex(where: { $0.id == chat.id }) else { return }
+                            if chat.roots.contains(folder.path) { model.chats[index].roots.remove(folder.path) }
+                            else { model.chats[index].roots.insert(folder.path) }
+                        } label: { Text(verbatim: folder.path) }
+                    }
+                }.disabled(model.inventory == nil)
+            }
+            ForEach(chat.roots.sorted(), id: \.self) { root in
+                Text(verbatim: root).font(.caption).textSelection(.enabled)
+            }
+            Divider()
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    ForEach(chat.messages) { message in
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(verbatim: message.role).font(.headline).foregroundStyle(.secondary)
+                            Text(verbatim: message.text).textSelection(.enabled)
+                        }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }.padding().frame(minWidth: 320, maxWidth: .infinity, alignment: .leading)
     }
 }
