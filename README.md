@@ -136,3 +136,17 @@ After an audit, open **Duplicates**. Command-click up to 20 non-overlapping fold
 The comparison reads regular files in chunks with SHA-256 and checks relative paths and content. It ignores timestamps, permissions, empty directories, ZIP exclusions and common build folders. An incomplete scan (including skipped links, access failures or the shared 50,000-entry limit) cannot establish project equality. Last modification dates cover checked files only. A 180-day inactivity flag does not prove abandonment.
 
 Repeated bytes count extra nonempty file copies once per filesystem identity across the selection. Hard links are deduplicated. APFS clones, compression and sparse files can reduce actual storage savings. No files are modified or deleted.
+
+## Disk Usage
+
+Enable folder measurement in Scan locations and run the normal audit. Open **Disk Usage** directly from Overview or the sidebar. No backup, migration or file hashing is required. Folder sizes and top-level subfolders are ranked by logical bytes. Allocated block counts may include shared blocks. Parent and child rows overlap. Reveal a path in Finder to review it. The audit never deletes files.
+
+**Builds, releases and archives** groups build, release, dist and target outputs, packages, disk images and ZIP candidates by path. App and archive packages have their own rows. Remaining files are attributed to the nearest matching output folder. The default audit also checks ~/Library/Developer/Xcode/DerivedData by cache folder and Archives by archive, each with a separate 300,000-entry budget. Age filters use the newest measured file modification time and exclude incomplete scans. Neither names nor dates establish that a file can be removed.
+
+**Largest files and Git** keeps the largest 100 files per measured root and offers size thresholds. It reports local .git storage, pack directory and LFS sizes. For standard SHA-1 Git indexes v2/v3 up to 32 MiB it checks whether displayed working paths occur in the index. This cannot determine historical blob sizes, identify deleted files within packs or distinguish an LFS pointer from the working file. Shared worktree storage outside the root is excluded. No Git commands run. Detailed paths stay out of the redacted report.
+
+## Versioned backups
+
+Choose **Backups**, a dedicated private local or SSD folder and audited sources. Use **Back Up Now** or select an interval. Scheduling runs only while the window stays open and resets when sources or destination change or the app exits. Busy operations delay scheduled runs. The source must be available for each run.
+
+Each run hashes eligible regular files, stores new content under objects and publishes a version manifest. Identical content is stored once. The displayed size includes objects and manifests in logical bytes. Keep the entire store together. No automatic pruning occurs. Backups are unencrypted and use the project transfer exclusions. They do not capture Git history, external links, application databases or filesystem metadata beyond executable status. Close active writers before backup. Verify checks a version's SHA-256 hashes. Restore verifies files while creating a new directory without overwriting existing data. Only open trusted stores.

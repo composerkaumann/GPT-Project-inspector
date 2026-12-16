@@ -383,3 +383,121 @@ enum MigrationBundle {
         }
     }
 }
+
+// Each version has an independent manifest. Unchanged content shares one SHA-256 object.
+extension MigrationBundle {
+    struct Version: Identifiable {
+        let id: URL
+        let date: Date
+        let bytes: Int64
+    }
+
+    static func history(_ store: URL) throws -> [Version] {
+        try checkLocation(store)
+        let urls = try fm.contentsOfDirectory(at: store, includingPropertiesForKeys: nil)
+        return urls.compactMap { url in
+            guard url.lastPathComponent.hasPrefix("snapshot-"), url.pathExtension == "json",
+                  LocalFiles.safe(url, allowVolume: true), let info = LocalFiles.statAt(url.path),
+                  info.st_mode & S_IFMT == S_IFREG else { return nil }
+            return Version(id: url, date: Date(timeIntervalSince1970: Double(info.st_mtimespec.tv_sec)), bytes: info.st_size)
+        }.sorted { $0.date > $1.date }
+    }
+
+    static func storageBytes(_ store: URL, versions: [Version]) throws -> Int64 {
+        try checkLocation(store)
+        let objects = store.appendingPathComponent("objects")
+        var total = versions.reduce(Int64(0)) { $0 + $1.bytes }
+        guard LocalFiles.statAt(objects.path) != nil else { return total }
+        try checkLocation(objects)
+        for url in try fm.contentsOfDirectory(at: objects, includingPropertiesForKeys: nil) {
+            guard let info = LocalFiles.statAt(url.path), info.st_mode & S_IFMT == S_IFREG else { continue }
+            total += info.st_size
+        }
+        return total
+    }
+
+    static func backup(_ folders: [Folder], store: URL) throws -> Int {
+        guard !folders.isEmpty else { throw Failure.empty }
+        try checkLocation(store)
+        let objects = store.appendingPathComponent("objects")
+        guard LocalFiles.safe(objects, allowVolume: true) else { throw Failure.destination }
+        var manifest = Manifest(version: 1, machine: machine, tools: [])
+        var added = 0
+        for (index, folder) in folders.sorted(by: { $0.path < $1.path }).enumerated() {
+            let root = URL(fileURLWithPath: folder.path, isDirectory: true)
+            guard folder.presence == .directory, !folder.evidence.contains(.system),
+                  LocalFiles.directory(root), !LocalFiles.within(store.path, root.path),
+                  !["/", "/Users", "/System", "/Library", "/private", fm.homeDirectoryForCurrentUser.path].contains(root.path)
+            else { throw Failure.source }
+            let previous = manifest.files.count
+            var pending = [(root, "Project/Projects/\(index + 1)-\(root.lastPathComponent)")]
+            while let (dir, prefix) = pending.popLast() {
+                for file in try LocalFiles.children(dir) {
+                    try Task.checkCancellation()
+                    let path = prefix + "/" + file.lastPathComponent
+                    guard ProjectArchive.eligible(file), LocalFiles.safe(file) else { manifest.skipped += 1; continue }
+                    guard ProjectArchive.validPath(path) else { throw Failure.source }
+                    guard let info = LocalFiles.statAt(file.path) else { throw Failure.source }
+                    if info.st_mode & S_IFMT == S_IFDIR {
+                        guard LocalFiles.statAt(store.path).map({ $0.st_dev != info.st_dev || $0.st_ino != info.st_ino }) == true else { throw Failure.destination }
+                        pending.append((file, path))
+                        continue
+                    }
+                    guard info.st_mode & S_IFMT == S_IFREG else { manifest.skipped += 1; continue }
+                    let hash = try checksum(file, info)
+                    let object = objects.appendingPathComponent(hash)
+                    guard LocalFiles.safe(object, allowVolume: true) else { throw Failure.destination }
+                    if let existing = LocalFiles.statAt(object.path) {
+                        guard existing.st_mode & S_IFMT == S_IFREG, try checksum(object, existing) == hash else { throw Failure.invalid }
+                    } else {
+                        let temp = objects.appendingPathComponent(".tmp-" + UUID().uuidString)
+                        defer { try? fm.removeItem(at: temp) }
+                        guard try copy(file, to: temp, executable: false) == hash,
+                              renamex_np(temp.path, object.path, UInt32(RENAME_EXCL)) == 0 else { throw Failure.source }
+                        added += 1
+                    }
+                    manifest.files.append(Entry(path: path, hash: hash, executable: info.st_mode & 0o111 != 0))
+                }
+            }
+            guard manifest.files.count > previous else { throw Failure.empty }
+        }
+        let data = try JSONEncoder().encode(manifest)
+        guard data.count <= 64 * 1024 * 1024 else { throw Failure.limit }
+        try Task.checkCancellation()
+        let temp = store.appendingPathComponent(".snapshot-" + UUID().uuidString)
+        defer { try? fm.removeItem(at: temp) }
+        try data.write(to: temp, options: .withoutOverwriting)
+        let target = store.appendingPathComponent("snapshot-" + UUID().uuidString + ".json")
+        guard renamex_np(temp.path, target.path, UInt32(RENAME_EXCL)) == 0 else { throw Failure.destination }
+        return added
+    }
+
+    private static func checksum(_ file: URL, _ info: stat) throws -> String {
+        try DuplicateReport.fingerprint(file, expected: info).map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func verifyVersion(_ version: URL, restoreTo destination: URL? = nil) throws {
+        let store = version.deletingLastPathComponent()
+        try checkLocation(store)
+        guard LocalFiles.safe(version, allowVolume: true), let info = LocalFiles.statAt(version.path),
+              info.st_mode & S_IFMT == S_IFREG, info.st_size <= 64 * 1024 * 1024 else { throw Failure.invalid }
+        let manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: version))
+        guard manifest.version == 1, !manifest.files.isEmpty else { throw Failure.invalid }
+        func process(_ stage: URL?) throws {
+            var seen = Set<String>()
+            for entry in manifest.files {
+                try Task.checkCancellation()
+                guard ProjectArchive.validPath(entry.path), entry.path.hasPrefix("Project/Projects/"),
+                      seen.insert(entry.path).inserted, entry.hash.count == 64, entry.hash.allSatisfy(\.isHexDigit) else { throw Failure.invalid }
+                let object = store.appendingPathComponent("objects/" + entry.hash)
+                guard LocalFiles.safe(object, allowVolume: true), let info = LocalFiles.statAt(object.path),
+                      info.st_mode & S_IFMT == S_IFREG else { throw Failure.invalid }
+                if let stage {
+                    guard try copy(object, to: stage.appendingPathComponent(entry.path), executable: entry.executable) == entry.hash else { throw Failure.invalid }
+                } else if try checksum(object, info) != entry.hash { throw Failure.invalid }
+            }
+        }
+        if let destination { try publish(destination) { try process($0) } }
+        else { try process(nil) }
+    }
+}

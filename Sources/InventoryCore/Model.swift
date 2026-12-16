@@ -6,6 +6,7 @@ public struct Roots {
     public var support: URL
     public var additional: [URL]
     public var measure = true
+    public var xcodeStorage: URL?
 
     public init(codex: URL, documents: URL, support: URL, additional: [URL] = []) {
         self.codex = codex; self.documents = documents; self.support = support; self.additional = additional
@@ -15,9 +16,11 @@ public struct Roots {
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser
         let value = ProcessInfo.processInfo.environment["CODEX_HOME"] ?? ""
-        return Roots(codex: value.hasPrefix("/") ? URL(fileURLWithPath: value) : home.appendingPathComponent(".codex"),
+        var roots = Roots(codex: value.hasPrefix("/") ? URL(fileURLWithPath: value) : home.appendingPathComponent(".codex"),
                      documents: fm.urls(for: .documentDirectory, in: .userDomainMask)[0],
                      support: fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0])
+        roots.xcodeStorage = home.appendingPathComponent("Library/Developer/Xcode")
+        return roots
     }
 }
 
@@ -86,6 +89,7 @@ public enum GitKind: String, Codable {
 }
 
 public struct Folder: Identifiable {
+    var usage = DiskUsage()
     public var toolPaths = [String]()
     public var toolsNotFound = [String]()
     public var absoluteReferences = [String]()
@@ -134,6 +138,7 @@ public struct Diagnostic: Identifiable {
 }
 
 public struct Inventory {
+    var xcodeUsage = [Folder]()
     public let date = Date()
     public var projects = [String: Project]()
     public var sessions = [String: Session]()

@@ -80,21 +80,24 @@ enum LocalFiles {
         return info.st_mode & S_IFMT == S_IFDIR ? .directory : .unknown
     }
 
-    static func measure(_ root: URL, remaining: inout Int, cancelled: () -> Bool) -> (Int64?, Bool) {
+    static func measure(_ root: URL, usage: inout DiskUsage, remaining: inout Int, cancelled: () -> Bool, folderLimit: Int = 25_000) -> (Int64?, Bool) {
         guard remaining > 0, directory(root), let device = statAt(root.path)?.st_dev else { return (nil, true) }
         var bytes: Int64 = 0, count = 0, partial = false
-        var stack = [root]
-        while let dir = stack.popLast() {
-            if cancelled() || count >= 25000 || remaining <= 0 { return (bytes, true) }
+        var stack = [(root, "")]
+        while let (dir, prefix) = stack.popLast() {
+            if cancelled() || count >= folderLimit || remaining <= 0 { return (bytes, true) }
             guard let names = try? children(dir) else { partial = true; continue }
             for item in names {
-                if count >= 25000 || remaining <= 0 { return (bytes, true) }
+                if count >= folderLimit || remaining <= 0 { return (bytes, true) }
                 count += 1; remaining -= 1
                 guard let s = statAt(item.path) else { partial = true; continue }
                 guard s.st_dev == device, s.st_flags & UInt32(SF_DATALESS) == 0 else { partial = true; continue }
                 switch s.st_mode & S_IFMT {
-                case S_IFREG: bytes += Int64(s.st_size)
-                case S_IFDIR: if safe(item) { stack.append(item) } else { partial = true }
+                case S_IFREG:
+                    bytes += s.st_size
+                    usage.record(prefix + item.lastPathComponent, bytes: s.st_size, allocated: s.st_blocks * 512,
+                                 modified: Date(timeIntervalSince1970: Double(s.st_mtimespec.tv_sec)))
+                case S_IFDIR: if safe(item) { stack.append((item, prefix + item.lastPathComponent + "/")) } else { partial = true }
                 default: break
                 }
             }
@@ -289,7 +292,7 @@ struct DuplicateReport {
         return report
     }
 
-    private static func fingerprint(_ file: URL, expected: stat) throws -> SHA256.Digest {
+    static func fingerprint(_ file: URL, expected: stat) throws -> SHA256.Digest {
         let fd = open(file.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
         guard fd >= 0 else { throw ScanIssue.unreadable }
         let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
@@ -312,5 +315,106 @@ struct DuplicateReport {
         }
         guard unchanged(), count == expected.st_size else { throw ScanIssue.changing }
         return hash.finalize()
+    }
+}
+
+struct DiskUsage {
+    struct File: Identifiable {
+        let id: String
+        let bytes: Int64
+        var tracked: Bool?
+    }
+
+    struct Artifact: Identifiable {
+        let id: String
+        var bytes: Int64 = 0
+        var latest: Date
+    }
+    var artifacts = [String: Artifact]()
+    var derivedData = false
+    var files = [File]()
+    var allocated: Int64 = 0
+    var git: Int64 = 0
+    var packs: Int64 = 0
+    var lfs: Int64 = 0
+    var count = 0
+    var directories = [String: Int64]()
+    var indexChecked = false
+
+    mutating func record(_ path: String, bytes: Int64, allocated: Int64, modified: Date) {
+        let parts = path.split(separator: "/")
+        let names: Set<String> = ["build", "builds", ".build", "dist", "target", "release", "releases", "debug", "deriveddata"]
+        let packages = [".app", ".xcarchive", ".dsym", ".xcresult", ".framework", ".pkg", ".dmg", ".ipa", ".zip"]
+        var group: String?
+        if derivedData { group = parts.first.map(String.init) }
+        else if !path.hasPrefix(".git/") {
+            for (i, part) in parts.enumerated() {
+                let lower = part.lowercased()
+                if packages.contains(where: { lower.hasSuffix($0) }) {
+                    group = parts[...i].joined(separator: "/")
+                    break
+                }
+                if names.contains(lower) && i + 1 < parts.count {
+                    group = parts[...i].joined(separator: "/")
+                }
+            }
+        }
+        if let group {
+            var item = artifacts[group] ?? Artifact(id: group, latest: modified)
+            item.bytes += bytes
+            item.latest = max(item.latest, modified)
+            artifacts[group] = item
+        }
+        count += 1
+        self.allocated += allocated
+        if let slash = path.firstIndex(of: "/") { directories[String(path[..<slash]), default: 0] += bytes }
+        if path.hasPrefix(".git/") {
+            git += bytes
+            if path.hasPrefix(".git/objects/pack/") { packs += bytes }
+            if path.hasPrefix(".git/lfs/") { lfs += bytes }
+        }
+        files.append(File(id: path, bytes: bytes))
+    }
+
+    mutating func finish(_ folder: Folder) {
+        files.sort { $0.bytes == $1.bytes ? $0.id < $1.id : $0.bytes > $1.bytes }
+        files = Array(files.prefix(100))
+        guard folder.git == .checkout || folder.git == .linked || folder.git == .separate else { return }
+        let admin = folder.gitReference.isEmpty ? folder.path + "/.git" : folder.gitReference
+        let index = URL(fileURLWithPath: admin).appendingPathComponent("index")
+        guard let data = try? LocalFiles.read(index, limit: 32 * 1024 * 1024),
+              let paths = Self.indexPaths(data) else { return }
+        indexChecked = true
+        for i in files.indices where !files[i].id.hasPrefix(".git/") {
+            files[i].tracked = paths.contains(files[i].id)
+        }
+    }
+
+    // Standard SHA-1 Git indexes v2/v3 use big-endian fields and 8-byte entry alignment.
+    static func indexPaths(_ data: Data) -> Set<String>? {
+        guard data.count >= 32, data.prefix(4) == Data("DIRC".utf8),
+              Data(Insecure.SHA1.hash(data: data.dropLast(20))) == data.suffix(20) else { return nil }
+        func number(_ start: Int, _ length: Int) -> Int {
+            data[start..<(start + length)].reduce(0) { ($0 << 8) | Int($1) }
+        }
+        let version = number(4, 4)
+        guard version == 2 || version == 3 else { return nil }
+        let end = data.count - 20
+        var offset = 12
+        var paths = Set<String>()
+        for _ in 0..<number(8, 4) {
+            guard offset + 62 < end else { return nil }
+            let flags = number(offset + 60, 2)
+            let start = offset + (flags & 0x4000 == 0 ? 62 : 64)
+            guard start < end, let zero = data[start..<end].firstIndex(of: 0),
+                  let path = String(data: data[start..<zero], encoding: .utf8), !path.isEmpty else { return nil }
+            paths.insert(path)
+            offset += ((zero - offset + 8) / 8) * 8
+        }
+        while offset < end {
+            guard offset + 8 <= end, (65...90).contains(data[offset]) else { return nil }
+            offset += 8 + number(offset + 4, 4)
+        }
+        return offset == end ? paths : nil
     }
 }

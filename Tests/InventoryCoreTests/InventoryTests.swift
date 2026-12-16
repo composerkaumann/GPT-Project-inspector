@@ -558,4 +558,83 @@ import Testing
     #expect(report.redundantBytes == 0)
     #expect(report.projects.first?.files.count == 4)
 }
+
+import CryptoKit
+
+@Test func diskUsageSeparatesGitAndOldBuilds() throws {
+    let fm = FileManager.default
+    let base = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: base) }
+    let project = base.appendingPathComponent("app")
+    let xcode = base.appendingPathComponent("Xcode")
+    let old = Date(timeIntervalSinceNow: -200 * 86400)
+    for (name, count) in [("app/.git/objects/pack/test.pack", 31), ("app/.git/lfs/objects/blob", 19),
+                          ("app/build/Release/My.app/Contents/MacOS/My", 61), ("app/releases/v1.zip", 71),
+                          ("app/main", 21), ("Xcode/DerivedData/App-123/Build/file", 50),
+                          ("Xcode/Archives/2025-01-01/App.xcarchive/Info.plist", 27)] {
+        let url = base.appendingPathComponent(name)
+        try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(repeating: 1, count: count).write(to: url)
+        try fm.setAttributes([.modificationDate: old], ofItemAtPath: url.path)
+    }
+    try fm.createDirectory(at: project.appendingPathComponent(".git/refs"), withIntermediateDirectories: true)
+    try Data("ref: refs/heads/main".utf8).write(to: project.appendingPathComponent(".git/HEAD"))
+    var index = Data([68, 73, 82, 67, 0, 0, 0, 2, 0, 0, 0, 1])
+    index.append(Data(count: 60))
+    index.append(contentsOf: [0, 4])
+    index.append(Data("main".utf8))
+    index.append(Data(count: 6))
+    index.append(contentsOf: Insecure.SHA1.hash(data: index))
+    try index.write(to: project.appendingPathComponent(".git/index"))
+    var roots = Roots(codex: base.appendingPathComponent("state"), documents: base.appendingPathComponent("docs"),
+                      support: base.appendingPathComponent("support"), additional: [project])
+    roots.xcodeStorage = xcode
+    let audit = Auditor.scan(roots)
+    let usage = try #require(audit.folders[project.path]?.usage)
+    #expect(usage.files.first(where: { $0.id == "main" })?.tracked == true)
+    #expect(usage.files.first(where: { $0.id == "releases/v1.zip" })?.tracked == false)
+    #expect(usage.packs == 31)
+    #expect(usage.lfs == 19)
+    #expect(usage.artifacts["build/Release/My.app"]?.bytes == 61)
+    #expect(usage.artifacts["releases/v1.zip"]?.latest.timeIntervalSinceNow ?? 0 < -180 * 86400)
+    #expect(audit.xcodeUsage.first?.usage.artifacts["App-123"]?.bytes == 50)
+    #expect(audit.xcodeUsage.last?.usage.artifacts["2025-01-01/App.xcarchive"]?.bytes == 27)
+    index[10] ^= 1
+    #expect(DiskUsage.indexPaths(index) == nil)
+    #expect(!String(decoding: try audit.redactedReport(), as: UTF8.self).contains("v1.zip"))
+}
+
+@Test func incrementalSnapshotsAndRecovery() throws {
+    let fm = FileManager.default
+    let base = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: base) }
+    let source = base.appendingPathComponent("project")
+    let store = base.appendingPathComponent("backups")
+    for url in [source, store] { try fm.createDirectory(at: url, withIntermediateDirectories: true) }
+    let file = source.appendingPathComponent("work")
+    try Data("version one".utf8).write(to: file)
+    try Data("private".utf8).write(to: source.appendingPathComponent(".env"))
+    var folder = Folder(path: source.path)
+    folder.presence = .directory
+    #expect(try MigrationBundle.backup([folder], store: store) == 1)
+    let versions = try MigrationBundle.history(store)
+    let first = try #require(versions.first)
+    #expect(try MigrationBundle.backup([folder], store: store) == 0)
+    try Data("version two".utf8).write(to: file)
+    #expect(try MigrationBundle.backup([folder], store: store) == 1)
+    let history = try MigrationBundle.history(store)
+    #expect(history.count == 3)
+    let stored = try MigrationBundle.storageBytes(store, versions: history)
+    #expect(stored == history.reduce(Int64(0)) { $0 + $1.bytes } + 22)
+    let target = base.appendingPathComponent("restored")
+    try MigrationBundle.verifyVersion(first.id)
+    try MigrationBundle.verifyVersion(first.id, restoreTo: target)
+    #expect(try Data(contentsOf: target.appendingPathComponent("Project/Projects/1-project/work")) == Data("version one".utf8))
+    #expect(!fm.fileExists(atPath: target.appendingPathComponent("Project/Projects/1-project/.env").path))
+    for object in try fm.contentsOfDirectory(at: store.appendingPathComponent("objects"), includingPropertiesForKeys: nil) {
+        try Data().write(to: object)
+    }
+    #expect(throws: (any Error).self) { try MigrationBundle.verifyVersion(first.id) }
+    #expect(throws: (any Error).self) { try MigrationBundle.backup([folder], store: source) }
+}
 #endif

@@ -126,9 +126,25 @@ extension Discovery {
         for key in sorted where result.folders[key]?.presence == .directory {
             if cancelled() { return }
             if broad.contains(key) { result.folders[key]?.partial = true; continue }
-            let (bytes, partial) = LocalFiles.measure(URL(fileURLWithPath: key), remaining: &budget, cancelled: cancelled)
+            var usage = DiskUsage()
+            let (bytes, partial) = LocalFiles.measure(URL(fileURLWithPath: key), usage: &usage, remaining: &budget, cancelled: cancelled)
+            if let folder = result.folders[key] { usage.finish(folder) }
+            result.folders[key]?.usage = usage
             result.folders[key]?.bytes = bytes
             result.folders[key]?.partial = partial
+        }
+        if let xcode = roots.xcodeStorage {
+            for name in ["DerivedData", "Archives"] {
+                let parent = xcode.appendingPathComponent(name)
+                guard LocalFiles.directory(parent) else { continue }
+                var remaining = 300_000
+                var row = Folder(path: parent.path)
+                row.usage.derivedData = name == "DerivedData"
+                (row.bytes, row.partial) = LocalFiles.measure(parent, usage: &row.usage, remaining: &remaining,
+                                                             cancelled: cancelled, folderLimit: 300_000)
+                row.usage.finish(Folder(path: parent.path))
+                result.xcodeUsage.append(row)
+            }
         }
         if result.folders.values.contains(where: \.partial) { result.notice("Some sizes are partial or skipped due to access, scope or scan limits.") }
     }

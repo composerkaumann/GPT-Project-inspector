@@ -12,6 +12,7 @@ struct ManagerApp: App {
 }
 
 enum Page: String, CaseIterable, Identifiable {
+    case disk = "Disk Usage", backups = "Backups"
     case duplicates = "Duplicates"
     case conversations = "Conversations"
     case migration = "Migration Assistant"
@@ -20,6 +21,8 @@ enum Page: String, CaseIterable, Identifiable {
     var id: Self { self }
     var icon: String {
         switch self {
+        case .disk: return "internaldrive"
+        case .backups: return "clock.arrow.circlepath"
         case .duplicates: return "doc.on.doc"
         case .conversations: return "bubble.left.and.bubble.right"
         case .migration: return "externaldrive"
@@ -39,6 +42,12 @@ final class AuditModel: ObservableObject {
     @Published var chats = [ArchivedChat]()
     @Published var activeChat: UUID?
     @Published var roots = Roots.current
+    @Published var backupFolder: URL?
+    @Published var backupRoots = Set<String>()
+    @Published var backupHours = 0
+    @Published var backupStatus = ""
+    @Published var backupBytes: Int64?
+    @Published var versions = [MigrationBundle.Version]()
     @Published var duplicateReport: DuplicateReport?
     @Published var inventory: Inventory? {
         didSet { duplicateReport = nil }
@@ -75,6 +84,45 @@ final class AuditModel: ObservableObject {
                 self.running = false
                 self.status = ""
                 self.job = nil
+            }
+        }
+    }
+
+    func refreshVersions() {
+        guard let store = backupFolder else { return }
+        Task {
+            do {
+                let (list, bytes) = try await Task.detached {
+                    let versions = try MigrationBundle.history(store)
+                    return (versions, try MigrationBundle.storageBytes(store, versions: versions))
+                }.value
+                if backupFolder == store { versions = list; backupBytes = bytes }
+            } catch { backupStatus = error.localizedDescription }
+        }
+    }
+
+    func runBackup() {
+        guard !running, let store = backupFolder, !backupRoots.isEmpty else { return }
+        let rows = projectCandidates.filter { backupRoots.contains($0.path) }
+        guard rows.count == backupRoots.count else {
+            backupStatus = String(localized: "Selected sources unavailable. Run an audit and reselect the folders.")
+            return
+        }
+        running = true
+        status = String(localized: "Backing up selected folders")
+        job = Task.detached(priority: .utility) {
+            let message: String
+            do {
+                let added = try MigrationBundle.backup(rows, store: store)
+                message = String(localized: "Backup finished. New file contents stored: \(added).")
+            } catch is CancellationError { message = String(localized: "Backup cancelled.") }
+            catch { message = error.localizedDescription }
+            await MainActor.run {
+                self.running = false
+                self.status = ""
+                self.job = nil
+                self.backupStatus = message
+                self.refreshVersions()
             }
         }
     }
@@ -185,8 +233,8 @@ struct ManagerView: View {
         NavigationSplitView {
             List(selection: $page) {
                 Section("Inventory") { ForEach([Page.overview,.projects,.sessions,.conversations,.folders,.unmatched,.duplicates]) { item in nav(item) } }
-                Section("Transfer") { nav(.migration) }
-                Section("Audit") { ForEach([Page.diagnostics,.locations]) { item in nav(item) } }
+                Section("Transfer") { nav(.migration); nav(.backups) }
+                Section("Audit") { ForEach([Page.disk,.diagnostics,.locations]) { item in nav(item) } }
             }
             .navigationSplitViewColumnWidth(min: 166, ideal: 194)
             .safeAreaInset(edge: .bottom, alignment: .leading) {
@@ -211,6 +259,17 @@ struct ManagerView: View {
                     .disabled(model.inventory == nil || model.running)
             }
         }
+        .task(id: model.backupHours) {
+            let hours = model.backupHours
+            guard hours > 0 else { return }
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .seconds(hours * 3600))
+                    while model.running { try await Task.sleep(for: .seconds(30)) }
+                } catch { return }
+                model.runBackup()
+            }
+        }
         .environmentObject(model)
         .alert("Project transfer", isPresented: Binding(get: { model.transferResult != nil }, set: { _ in model.transferResult = nil })) {
             Button("OK") { model.transferResult = nil }
@@ -223,7 +282,8 @@ struct ManagerView: View {
     private func nav(_ item: Page) -> some View { Label(item.rawValue, systemImage: item.icon).tag(item) }
 
     @ViewBuilder private var content: some View {
-        if page == .conversations { ConversationBrowser() }
+        if page == .backups { BackupView() }
+        else if page == .conversations { ConversationBrowser() }
         else if page == .migration { MigrationAssistant().id(model.inventory?.date) }
         else if page == .locations { locations }
         else if model.inventory == nil {
@@ -239,6 +299,7 @@ struct ManagerView: View {
         } else {
             switch page ?? .overview {
             case .overview: overview
+            case .disk: DiskBrowser(audit: audit).id(audit.date)
             case .duplicates: DuplicateBrowser().id(audit.date)
             case .diagnostics: diagnostics
             default: inventoryList
@@ -257,6 +318,9 @@ struct ManagerView: View {
                     stat("Folders", audit.folders.count, .folders)
                 }
                 Divider()
+                Button { page = .disk } label: {
+                    Label("Disk usage, large Git files and old builds", systemImage: "internaldrive")
+                }
                 Button { page = .unmatched } label: {
                     Label("\(audit.folders.values.filter(\.candidate).count) unmatched folder candidates", systemImage: "folder.badge.questionmark")
                 }
@@ -295,7 +359,7 @@ struct ManagerView: View {
                 Button("Add Folder…") { model.pick { if !model.roots.additional.contains($0) { model.roots.additional.append($0) } } }
             }
             Section {
-                Toggle("Measure folder sizes", isOn: $model.roots.measure)
+                Toggle("Measure folder sizes and Xcode storage", isOn: $model.roots.measure)
                     .onChange(of: model.roots.measure) { _,_ in model.inventory = nil }
                 Text("Selections apply to this window. External volumes and file-provider paths remain references. Folder sizes can overlap.")
                     .font(.callout).foregroundStyle(.secondary)
@@ -893,5 +957,194 @@ private struct DuplicateResults: View {
                 }
             }
         }.frame(minWidth: 320)
+    }
+}
+
+private struct DiskBrowser: View {
+    let audit: Inventory
+    @State private var days = 0
+    @State private var minimum = 10
+    @State private var filter = ""
+
+    var body: some View {
+        let rows = (audit.xcodeUsage + audit.folders.values.filter { $0.bytes != nil })
+            .sorted { ($0.bytes ?? 0) > ($1.bytes ?? 0) }
+        let visible = rows.filter { filter.isEmpty || $0.path.localizedCaseInsensitiveContains(filter) }
+        let products = artifacts(visible)
+        List {
+            Section {
+                TextField("Filter folder paths", text: $filter)
+                Text("Folder sizes overlap. Partial scans show lower bounds. Allocated blocks may be shared on APFS.")
+                if rows.isEmpty { Text("Enable folder measurement in Scan locations and run the audit.") }
+                if audit.folders.values.contains(where: \.partial) || rows.contains(where: \.partial) { Label("Some folders were only partially measured.", systemImage: "exclamationmark.triangle") }
+            }
+            Section("Builds, releases and archives") {
+                Picker("Last file change", selection: $days) {
+                    Text("Any time").tag(0)
+                    Text("Over 30 days ago").tag(30)
+                    Text("Over 90 days ago").tag(90)
+                    Text("Over 180 days ago").tag(180)
+                }.pickerStyle(.segmented)
+                Text("Candidates by path and file type. Package contents count under the package. Other build rows exclude those packages. Age filters exclude incomplete scans.")
+                Text("Matching entries: \(products.count)")
+                if products.isEmpty { Text("No matching build or archive entries.") }
+                ForEach(products) { item in
+                    DiskLine(path: item.id, bytes: item.bytes, date: item.latest)
+                }
+            }
+            Section("Largest files and Git") {
+                Picker("Minimum file size", selection: $minimum) {
+                    ForEach([0, 10, 50, 100, 500], id: \.self) { size in Text("\(size) MiB").tag(size) }
+                }.pickerStyle(.segmented)
+                Text("Top 100 files per folder. Index matches indicate tracked paths, not committed file sizes. Pack files can contain deleted history.")
+                ForEach(visible) { row in
+                    let files = row.usage.files.filter { $0.bytes >= Int64(minimum) * 1_048_576 }
+                    if !files.isEmpty || row.usage.git > 0 {
+                        DisclosureGroup {
+                            if row.usage.git > 0 {
+                                DiskLine(path: row.path + "/.git", bytes: row.usage.git)
+                                DiskLine(path: row.path + "/.git/objects/pack", bytes: row.usage.packs)
+                                DiskLine(path: row.path + "/.git/lfs", bytes: row.usage.lfs)
+                            }
+                            if row.git == .checkout && !row.usage.indexChecked { Text("Git index unavailable or unsupported.") }
+                            ForEach(files) { file in
+                                DiskLine(path: row.path + "/" + file.id, bytes: file.bytes, tracked: file.tracked)
+                            }
+                        } label: {
+                            VStack(alignment: .leading) {
+                                Text(verbatim: row.path)
+                                Text("Git storage: \(row.usage.git, format: .byteCount(style: .file)) · Large files: \(files.count)")
+                            }
+                        }
+                    }
+                }
+            }
+            Section("Folders by logical size") {
+                ForEach(visible) { row in
+                    DisclosureGroup {
+                        Text("Allocated: \(row.usage.allocated, format: .byteCount(style: .file)) · Files: \(row.usage.count)")
+                        ForEach(row.usage.directories.sorted { $0.value > $1.value }, id: \.key) { entry in
+                            DiskLine(path: row.path + "/" + entry.key, bytes: entry.value)
+                        }
+                    } label: {
+                        DiskLine(path: row.path, bytes: row.bytes ?? 0)
+                        if row.partial { Text("Partial").foregroundStyle(.orange) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func artifacts(_ rows: [Folder]) -> [DiskUsage.Artifact] {
+        var unique = [String: DiskUsage.Artifact]()
+        for row in rows where days == 0 || !row.partial {
+            for item in row.usage.artifacts.values {
+                let path = row.path + "/" + item.id
+                if let previous = unique[path], previous.bytes >= item.bytes { continue }
+                unique[path] = DiskUsage.Artifact(id: path, bytes: item.bytes, latest: item.latest)
+            }
+        }
+        return unique.values.filter { days == 0 || $0.latest.timeIntervalSinceNow < -Double(days) * 86400 }
+            .sorted { $0.bytes > $1.bytes }
+    }
+}
+
+private struct DiskLine: View {
+    let path: String
+    let bytes: Int64
+    var date: Date?
+    var tracked: Bool?
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text(verbatim: path).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+                if let date { Text(date, format: .dateTime.year().month().day()).foregroundStyle(.secondary) }
+                if let tracked {
+                    if tracked { Label("Tracked in Git index", systemImage: "checkmark.circle").foregroundStyle(.orange) }
+                    else { Text("Not in this Git index") }
+                }
+            }
+            Spacer()
+            Text(bytes, format: .byteCount(style: .file)).monospacedDigit()
+            Button {
+                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+            } label: { Label("Reveal in Finder", systemImage: "folder") }.labelStyle(.iconOnly).buttonStyle(.borderless)
+        }
+    }
+}
+
+private struct BackupView: View {
+    @EnvironmentObject private var model: AuditModel
+
+    var body: some View {
+        Form {
+            Section("Versioned backups") {
+                Text("Select a dedicated, private folder on this Mac or a local SSD. Files are unencrypted. Git history, symlinks, external references and common secret and generated files are skipped. Keep all objects and snapshots together.")
+                Button("Choose Backup Folder…") {
+                    guard let url = choose() else { return }
+                    model.backupHours = 0
+                    model.backupFolder = url
+                    model.versions = []
+                    model.backupBytes = nil
+                    model.backupStatus = ""
+                    model.refreshVersions()
+                }
+                if let folder = model.backupFolder { Text(verbatim: folder.path) }
+                if let bytes = model.backupBytes {
+                    Text("Stored objects and manifests: \(bytes, format: .byteCount(style: .file)) · Versions: \(model.versions.count)")
+                }
+                if !model.backupStatus.isEmpty { Text(verbatim: model.backupStatus) }
+            }
+            Section("Project folders") {
+                if model.projectCandidates.isEmpty { Text("Run an audit to select backup sources.") }
+                ForEach(model.projectCandidates) { folder in
+                    Toggle(isOn: Binding(get: { model.backupRoots.contains(folder.path) }, set: { enabled in
+                        model.backupHours = 0
+                        if enabled { model.backupRoots.insert(folder.path) }
+                        else { model.backupRoots.remove(folder.path) }
+                    })) { Text(verbatim: folder.path) }
+                }
+                Button("Clear Selection") { model.backupHours = 0; model.backupRoots.removeAll() }
+                Picker("Schedule while this window is open", selection: $model.backupHours) {
+                    Text("Off").tag(0)
+                    Text("Hourly").tag(1)
+                    Text("Every 6 hours").tag(6)
+                    Text("Daily").tag(24)
+                }.disabled(model.backupRoots.isEmpty || model.backupFolder == nil)
+                Button("Back Up Now") { model.runBackup() }
+                    .disabled(model.backupRoots.isEmpty || model.backupFolder == nil)
+            }
+            Section("Version history") {
+                ForEach(model.versions) { version in
+                    HStack {
+                        Text(version.date, format: .dateTime.year().month().day().hour().minute().second())
+                        Spacer()
+                        Button("Verify") {
+                            model.transfer(String(localized: "Verifying backup")) {
+                                try MigrationBundle.verifyVersion(version.id)
+                                return String(localized: "All file hashes match this version.")
+                            }
+                        }
+                        Button("Restore…") {
+                            guard let parent = choose() else { return }
+                            let target = parent.appendingPathComponent("Restored-" + UUID().uuidString.prefix(8))
+                            model.transfer(String(localized: "Restoring backup")) {
+                                try MigrationBundle.verifyVersion(version.id, restoreTo: target)
+                                return String(localized: "Restored to \(target.path).")
+                            }
+                        }
+                    }
+                }
+            }
+        }.formStyle(.grouped).disabled(model.running)
+    }
+
+    private func choose() -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        return panel.runModal() == .OK ? panel.url : nil
     }
 }
