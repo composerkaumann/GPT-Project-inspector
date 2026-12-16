@@ -189,3 +189,25 @@ public struct Inventory {
     }
 }
 
+
+public enum MigrationCheck {
+    case noRoots, missing, review, noKnownIssues
+}
+
+public extension Inventory {
+    func migrationCheck(for project: Project) -> MigrationCheck {
+        guard !project.roots.isEmpty else { return .noRoots }
+        let rows = project.roots.compactMap { folders[$0] }
+        if rows.contains(where: { $0.presence == .missing || !$0.missingReferences.isEmpty }) {
+            return .missing
+        }
+        if rows.count != project.roots.count || rows.contains(where: {
+            $0.presence != .directory || $0.partial || !$0.externalReferences.isEmpty ||
+            !$0.uncheckedReferences.isEmpty || $0.git != .checkout && $0.git != .absent
+        }) { return .review }
+        if diagnostics.contains(where: { issue in
+            issue.path.isEmpty || project.roots.contains { LocalFiles.within(issue.path, $0) }
+        }) { return .review }
+        return .noKnownIssues
+    }
+}

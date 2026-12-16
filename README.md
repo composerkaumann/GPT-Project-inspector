@@ -92,3 +92,9 @@ OpenAI describes the state directory and configurable home in [Advanced configur
 After an audit, select a folder in **Folders** to review declarations from files directly inside it. The scanner reads npm dependency groups in package.json, common requirements.txt entries, literal SwiftPM package paths and URLs in Package.swift, and pins in Package.resolved. It never runs project code or installs packages. Swift and Python recognition is approximate. Dynamic declarations, nested includes and unsupported syntax may be missed. Installed versions and registry availability are not checked.
 
 Local npm file references, Swift package paths and Python local paths or includes are checked for existence. Paths outside the project are listed separately. Paths outside the selected scan roots and symlinks remain unchecked. Each manifest is limited to 512 KiB and 500 displayed entries. See Diagnostics for read errors and limits. Dependency details stay out of the redacted export.
+
+## Project details
+
+Select a registered project in **Projects** to see each recorded root, its Git information, size, dependency findings and sessions referencing that path. Explicitly assigned sessions appear separately. Expand **Top-level files and folders** to list up to 100 current entries without opening their contents. This preview is also available in **Folders**.
+
+The preliminary migration check prioritizes missing roots and local references. External or unchecked paths, incomplete measurements, linked or uncertain Git layouts and relevant diagnostics call for review. A clear result covers only checked paths and does not verify a build or guarantee a complete backup.

@@ -302,4 +302,22 @@ import Testing
     let updated = Auditor.scan(config)
     #expect(updated.diagnostics.count > inventory.diagnostics.count)
 }
+
+@Test func migrationCheckIncludesEveryRoot() throws {
+    var inventory = Inventory()
+    inventory.membership("session", "project", .assignment)
+    let empty = try #require(inventory.projects["project"])
+    #expect(inventory.migrationCheck(for: empty) == .noRoots)
+    for path in ["/first", "/second"] {
+        inventory.record(path, .registered, project: "project")
+        inventory.folders[path]?.presence = .directory
+        inventory.folders[path]?.git = .absent
+    }
+    let project = try #require(inventory.projects["project"])
+    #expect(inventory.migrationCheck(for: project) == .noKnownIssues)
+    inventory.folders["/first"]?.externalReferences = ["/shared"]
+    #expect(inventory.migrationCheck(for: project) == .review)
+    inventory.folders["/second"]?.missingReferences = ["/second/library"]
+    #expect(inventory.migrationCheck(for: project) == .missing)
+}
 #endif

@@ -235,16 +235,8 @@ struct ManagerView: View {
                 }
                 Text("\(rows.count) items").font(.caption).foregroundStyle(.secondary).padding(7)
             }.frame(minWidth: 230, idealWidth: 310, maxWidth: 420)
-            ScrollView { detail.padding(20).frame(maxWidth: .infinity, alignment: .leading) }
+            ScrollView { detail.id(audit.date).padding(20).frame(maxWidth: .infinity, alignment: .leading) }
                 .frame(minWidth: 300, maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-    private func field(_ title: String, _ values: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.headline)
-            ForEach(Array(values.enumerated()), id: \.offset) { entry in
-                Text(verbatim: entry.element).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-            }
         }
     }
     @ViewBuilder private var detail: some View {
@@ -253,7 +245,18 @@ struct ManagerView: View {
                 if page == .projects, let p = audit.projects[id] {
                     Text(p.name.isEmpty ? "Referenced project" : p.name).font(.title2.bold()).textSelection(.enabled)
                     field("Project ID", [id])
-                    field("Recorded roots", p.roots.isEmpty ? ["No local root recorded"] : p.roots.sorted())
+                    MigrationSummary(check: audit.migrationCheck(for: p))
+                    ForEach(p.roots.sorted(), id: \.self) { path in
+                        if let folder = audit.folders[path] {
+                            GroupBox {
+                                FolderOverview(f: folder)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(6)
+                            }
+                        } else {
+                            field(String(localized: "Unchecked folder"), [path])
+                        }
+                    }
                     field("Cloud backing", [p.backing ? "Local metadata contains a backing reference" : "Unknown"])
                     field("Assigned sessions", audit.sessions.values.filter { $0.projects[id] != nil }.map(\.id).sorted())
                     field("Catalog sources", p.sources.sorted())
@@ -268,26 +271,8 @@ struct ManagerView: View {
                     field("Recorded log locations", s.logs.sorted())
                     field("Evidence sources", s.sources.sorted())
                 } else if let f = audit.folders[id] {
-                    field("Folder", [f.path, f.presence.rawValue])
-                    field("Evidence", f.evidence.map(\.rawValue).sorted())
-                    if !f.dependencies.isEmpty {
-                        field(String(localized: "Dependency declarations"), f.dependencies)
-                    }
-                    if !f.missingReferences.isEmpty {
-                        field(String(localized: "Missing local dependencies"), f.missingReferences)
-                    }
-                    if !f.externalReferences.isEmpty {
-                        field(String(localized: "Dependencies outside this folder"), f.externalReferences)
-                    }
-                    if !f.uncheckedReferences.isEmpty {
-                        field(String(localized: "Unchecked dependency paths"), f.uncheckedReferences)
-                    }
-                    field("Size", [(f.bytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "Unmeasured") + (f.partial ? " · partial" : "")])
-                    field("Git at this path", [f.git.rawValue, f.branch].filter { !$0.isEmpty })
-                    if !f.gitReference.isEmpty { field("Git directory pointer", [f.gitReference]) }
-                    if !f.gitCommon.isEmpty { field("Shared Git directory", [f.gitCommon]) }
+                    FolderOverview(f: f).id(f.path)
                     field("Registered projects", f.projects.sorted().map { audit.projects[$0]?.name.nonEmpty ?? $0 })
-                    field("Referencing sessions", f.sessions.sorted())
                     if f.candidate { Text("Unmatched in this scan. Ownership remains uncertain.").foregroundStyle(.secondary) }
                 }
             }
@@ -318,3 +303,105 @@ struct ManagerView: View {
 
 private extension String { var nonEmpty: String? { isEmpty ? nil : self } }
 
+
+private func field(_ title: String, _ values: [String]) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+        Text(title).font(.headline)
+        ForEach(Array(values.enumerated()), id: \.offset) { entry in
+            Text(verbatim: entry.element).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+private struct FolderOverview: View {
+    let f: Folder
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            field("Folder", [f.path, f.presence.rawValue])
+            field("Evidence", f.evidence.map(\.rawValue).sorted())
+            if !f.dependencies.isEmpty {
+                field(String(localized: "Dependency declarations"), f.dependencies)
+            }
+            if !f.missingReferences.isEmpty {
+                field(String(localized: "Missing local dependencies"), f.missingReferences)
+            }
+            if !f.externalReferences.isEmpty {
+                field(String(localized: "Dependencies outside this folder"), f.externalReferences)
+            }
+            if !f.uncheckedReferences.isEmpty {
+                field(String(localized: "Unchecked dependency paths"), f.uncheckedReferences)
+            }
+            field("Size", [(f.bytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "Unmeasured") + (f.partial ? " · partial" : "")])
+            field("Git at this path", [f.git.rawValue, f.branch].filter { !$0.isEmpty })
+            if !f.gitReference.isEmpty { field("Git directory pointer", [f.gitReference]) }
+            if !f.gitCommon.isEmpty { field("Shared Git directory", [f.gitCommon]) }
+            if f.presence == .directory && !f.evidence.contains(.system) {
+                RootFiles(path: f.path)
+            }
+            if !f.sessions.isEmpty {
+                field(String(localized: "Sessions referencing this path"), f.sessions.sorted())
+            }
+        }
+    }
+}
+
+private struct MigrationSummary: View {
+    let check: MigrationCheck
+
+    var body: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 6) {
+                switch check {
+                case .noRoots:
+                    Label("No local root recorded", systemImage: "questionmark.folder")
+                case .missing:
+                    Label("Missing folder or local dependency", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                case .review:
+                    Label("Review paths and scan diagnostics", systemImage: "magnifyingglass")
+                case .noKnownIssues:
+                    Label("No known issues in checked paths", systemImage: "checkmark.circle")
+                }
+                Text("Preliminary check only. Installed tools and build compatibility are unverified.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            Label("Migration check", systemImage: "externaldrive")
+        }
+    }
+}
+
+private struct RootFiles: View {
+    let path: String
+    @State private var names: [String]?
+    @State private var failed = false
+
+    var body: some View {
+        DisclosureGroup("Top-level files and folders") {
+            VStack(alignment: .leading, spacing: 4) {
+                if failed {
+                    Text("Unable to list this folder.")
+                } else if let names {
+                    if names.isEmpty { Text("Empty folder") }
+                    ForEach(names.prefix(100), id: \.self) { name in
+                        Text(verbatim: name).textSelection(.enabled)
+                    }
+                    if names.count > 100 { Text("Showing the first 100 entries.") }
+                } else {
+                    ProgressView()
+                        .task {
+                            let location = path
+                            let entries = await Task.detached(priority: .utility) {
+                                try? LocalFiles.children(URL(fileURLWithPath: location, isDirectory: true))
+                                    .prefix(101).map(\.lastPathComponent)
+                            }.value
+                            guard !Task.isCancelled else { return }
+                            names = entries
+                            failed = entries == nil
+                        }
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
