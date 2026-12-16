@@ -12,11 +12,13 @@ struct ManagerApp: App {
 }
 
 enum Page: String, CaseIterable, Identifiable {
+    case migration = "Migration Assistant"
     case overview = "Overview", projects = "Projects", sessions = "Sessions", folders = "Folders"
     case unmatched = "Unmatched folders", diagnostics = "Diagnostics", locations = "Scan locations"
     var id: Self { self }
     var icon: String {
         switch self {
+        case .migration: return "externaldrive"
         case .overview: return "square.grid.2x2"
         case .projects: return "rectangle.stack"
         case .sessions: return "clock"
@@ -91,7 +93,7 @@ final class AuditModel: ObservableObject {
         }
     }
 
-    private func transfer(_ title: String, operation: @escaping @Sendable () throws -> String) {
+    func transfer(_ title: String, operation: @escaping @Sendable () throws -> String) {
         guard !running else { return }
         running = true
         status = title
@@ -134,6 +136,7 @@ struct ManagerView: View {
         NavigationSplitView {
             List(selection: $page) {
                 Section("Inventory") { ForEach([Page.overview,.projects,.sessions,.folders,.unmatched]) { item in nav(item) } }
+                Section("Transfer") { nav(.migration) }
                 Section("Audit") { ForEach([Page.diagnostics,.locations]) { item in nav(item) } }
             }
             .navigationSplitViewColumnWidth(min: 166, ideal: 194)
@@ -171,7 +174,8 @@ struct ManagerView: View {
     private func nav(_ item: Page) -> some View { Label(item.rawValue, systemImage: item.icon).tag(item) }
 
     @ViewBuilder private var content: some View {
-        if page == .locations { locations }
+        if page == .migration { MigrationAssistant().id(model.inventory?.date) }
+        else if page == .locations { locations }
         else if model.inventory == nil {
             ContentUnavailableView {
                 Label("Audit this Mac", systemImage: "externaldrive.badge.magnifyingglass")
@@ -516,5 +520,114 @@ private struct ProjectExportControls: View {
                 .disabled(model.running)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+private struct MigrationAssistant: View {
+    @EnvironmentObject private var model: AuditModel
+    @State private var selected = Set<String>()
+    @State private var extras = Set<String>()
+    @State private var source: URL?
+    @State private var manifest: MigrationBundle.Manifest?
+    @State private var loading = false
+
+    private var candidates: [Folder] {
+        let markers: Set<Evidence> = [.marker, .xcode, .swiftPackage, .node, .rust, .python, .docker, .managed, .task, .collection, .extra]
+        return (model.inventory?.folders.values.filter {
+            $0.presence == .directory && !$0.evidence.contains(.system) &&
+            (!$0.projects.isEmpty || !$0.evidence.isDisjoint(with: markers))
+        } ?? []).sorted { $0.path < $1.path }
+    }
+
+    var body: some View {
+        let rows = candidates
+        let chosen = rows.filter { selected.contains($0.path) }
+        let available = Set(chosen.flatMap { folder in
+            folder.externalReferences.filter { !folder.uncheckedReferences.contains($0) && !folder.missingReferences.contains($0) }
+        }).subtracting(selected)
+        Form {
+            Section("This Mac") { Text(verbatim: MigrationBundle.machine) }
+            Section("Export projects to a folder or external SSD") {
+                if rows.isEmpty { Text("Run an audit to find project folders before exporting.") }
+                ForEach(rows) { folder in
+                    Toggle(isOn: selection(folder.path, in: $selected)) {
+                        Text(verbatim: folder.path).lineLimit(2).truncationMode(.middle)
+                    }
+                }
+                if !available.isEmpty {
+                    Text("Optional external dependencies").font(.headline)
+                    ForEach(available.sorted(), id: \.self) { path in
+                        Toggle(isOn: selection(path, in: $extras)) { Text(verbatim: path) }
+                    }
+                }
+                Text("Each selection includes its entire eligible subtree. Avoid overlapping folders. Copies are unencrypted. Git history, symlinks, common secrets and generated folders are skipped. External paths need manual relinking.")
+                Button("Export Selection…") {
+                    guard let parent = pickFolder() else { return }
+                    let target = parent.appendingPathComponent("Migration-" + String(UUID().uuidString.prefix(8)))
+                    let included = extras.intersection(available)
+                    model.transfer(String(localized: "Copying project files")) {
+                        let summary = try MigrationBundle.export(chosen, extras: included, to: target)
+                        return String(localized: "Copied \(summary.files.count) files to \(target.path). Skipped entries: \(summary.skipped).")
+                    }
+                }.disabled(chosen.isEmpty)
+            }
+            Section("Import a trusted migration folder") {
+                Button("Compare with This Mac…") {
+                    guard let url = pickFolder() else { return }
+                    source = nil
+                    manifest = nil
+                    loading = true
+                    Task {
+                        defer { loading = false }
+                        do {
+                            manifest = try await Task.detached { try MigrationBundle.inspect(url) }.value
+                            source = url
+                        } catch { model.transferResult = error.localizedDescription }
+                    }
+                }
+                if loading { ProgressView() }
+                if let source, let manifest {
+                    Text(verbatim: source.path)
+                    Text("Source Mac: \(manifest.machine)")
+                    Text("Files to verify: \(manifest.files.count)")
+                    if manifest.machine != MigrationBundle.machine {
+                        Label("System versions or architectures differ. Review native dependencies.", systemImage: "exclamationmark.triangle")
+                    }
+                    if !manifest.tools.isEmpty {
+                        Text("Source tools: \(manifest.tools.joined(separator: ", "))")
+                    }
+                    if !manifest.missingTools.isEmpty {
+                        Text("Not found in common locations on this Mac: \(manifest.missingTools.joined(separator: ", "))")
+                            .foregroundStyle(.orange)
+                    }
+                    Button("Verify and Restore…") {
+                        guard let parent = pickFolder() else { return }
+                        let destination = parent.appendingPathComponent(source.lastPathComponent + "-restored")
+                        model.transfer(String(localized: "Verifying and restoring migration")) {
+                            try MigrationBundle.restore(source, to: destination)
+                            return String(localized: "Verified and restored to \(destination.path).")
+                        }
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .disabled(model.running || loading)
+        .onChange(of: selected) { _, _ in extras.removeAll() }
+    }
+
+    private func selection(_ path: String, in paths: Binding<Set<String>>) -> Binding<Bool> {
+        Binding(get: { paths.wrappedValue.contains(path) }, set: { enabled in
+            if enabled { paths.wrappedValue.insert(path) }
+            else { paths.wrappedValue.remove(path) }
+        })
+    }
+
+    private func pickFolder() -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        return panel.runModal() == .OK ? panel.url : nil
     }
 }

@@ -8,7 +8,7 @@ enum ProjectArchive {
         case invalid, destination, limit, empty, source
         var errorDescription: String? {
             switch self {
-            case .invalid: return String(localized: "Invalid project ZIP or failed integrity check.")
+            case .invalid: return String(localized: "Invalid project transfer or failed integrity check.")
             case .destination: return String(localized: "Choose a new local destination outside the source folder.")
             case .limit: return String(localized: "Archive exceeds 128 MiB or 10,000 files.")
             case .empty: return String(localized: "No eligible project files found.")
@@ -37,6 +37,14 @@ enum ProjectArchive {
         "node_modules", ".build", "deriveddata", "__pycache__", ".venv", "venv", "xcuserdata"
     ]
 
+    static func eligible(_ file: URL) -> Bool {
+        let lower = file.lastPathComponent.lowercased()
+        return !excluded.contains(lower) && !lower.hasPrefix(".env") && !lower.hasPrefix("id_") &&
+            !lower.hasSuffix(".sqlite-wal") && !lower.hasSuffix(".sqlite-shm") &&
+            !lower.hasSuffix(".db-wal") && !lower.hasSuffix(".db-shm") &&
+            !["pem", "key", "p12", "pfx", "mobileprovision", "sqlite", "db", "keychain-db"].contains(file.pathExtension.lowercased())
+    }
+
     private static func digest(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
@@ -64,16 +72,12 @@ enum ProjectArchive {
             for file in try LocalFiles.children(directory) {
                 try Task.checkCancellation()
                 let name = file.lastPathComponent
-                let lower = name.lowercased()
                 let path = prefix + "/" + name
                 if prefix == "GitHistory" && !["HEAD", "refs", "objects", "packed-refs", "shallow"].contains(name) {
                     skipped += 1
                     continue
                 }
-                guard !excluded.contains(lower), !lower.hasPrefix(".env"), !lower.hasPrefix("id_"),
-                      !lower.hasSuffix(".sqlite-wal"), !lower.hasSuffix(".sqlite-shm"),
-                      !lower.hasSuffix(".db-wal"), !lower.hasSuffix(".db-shm"),
-                      !["pem", "key", "p12", "pfx", "mobileprovision", "sqlite", "db", "keychain-db"].contains(file.pathExtension.lowercased()),
+                guard eligible(file),
                       path != "GitHistory/objects/info/alternates",
                       LocalFiles.safe(file) else { skipped += 1; continue }
                 guard validPath(path), let info = LocalFiles.statAt(file.path) else { throw Failure.source }
@@ -223,5 +227,148 @@ private extension Data {
     mutating func put<T: FixedWidthInteger>(_ value: T) {
         var little = value.littleEndian
         Swift.withUnsafeBytes(of: &little) { append(contentsOf: $0) }
+    }
+}
+
+// Directory transfers stream file contents, so the ZIP32 size limit does not apply.
+enum MigrationBundle {
+    struct Entry: Codable {
+        let path: String
+        let hash: String
+        let executable: Bool
+    }
+
+    struct Manifest: Codable {
+        let version: Int
+        let machine: String
+        let tools: [String]
+        var missingTools: [String] { tools.filter { LocalFiles.toolPath($0) == nil } }
+        var files: [Entry] = []
+        var skipped = 0
+    }
+
+    static var machine: String {
+        var arm: Int32 = 0
+        var size = MemoryLayout.size(ofValue: arm)
+        sysctlbyname("hw.optional.arm64", &arm, &size, nil, 0)
+        return (arm == 1 ? "arm64" : "x86_64") + " · " + ProcessInfo.processInfo.operatingSystemVersionString
+    }
+
+    private static let fm = FileManager.default
+    private typealias Failure = ProjectArchive.Failure
+
+    private static func checkLocation(_ url: URL) throws {
+        guard LocalFiles.safe(url, allowVolume: true),
+              try url.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal == true else {
+            throw Failure.destination
+        }
+    }
+
+    private static func publish(_ destination: URL, write: (URL) throws -> Void) throws {
+        let parent = destination.deletingLastPathComponent()
+        try checkLocation(parent)
+        guard LocalFiles.statAt(destination.path) == nil else { throw Failure.destination }
+        let stage = parent.appendingPathComponent(".cpm-" + UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: stage) }
+        try write(stage)
+        try Task.checkCancellation()
+        guard renamex_np(stage.path, destination.path, UInt32(RENAME_EXCL)) == 0 else { throw Failure.destination }
+    }
+
+    private static func copy(_ source: URL, to target: URL, executable: Bool) throws -> String {
+        guard LocalFiles.safe(source, allowVolume: true) else { throw Failure.source }
+        let input = open(source.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard input >= 0 else { throw Failure.source }
+        let reader = FileHandle(fileDescriptor: input, closeOnDealloc: true)
+        defer { try? reader.close() }
+        var info = stat()
+        guard fstat(input, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { throw Failure.source }
+        try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let output = open(target.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, executable ? 0o700 : 0o600)
+        guard output >= 0 else { throw Failure.destination }
+        let writer = FileHandle(fileDescriptor: output, closeOnDealloc: true)
+        var hash = SHA256()
+        var total: Int64 = 0
+        while let data = try reader.read(upToCount: 1024 * 1024), !data.isEmpty {
+            try Task.checkCancellation()
+            total += Int64(data.count)
+            guard total <= info.st_size else { throw Failure.source }
+            hash.update(data: data)
+            try writer.write(contentsOf: data)
+        }
+        try writer.close()
+        var after = stat()
+        guard total == info.st_size, fstat(input, &after) == 0, after.st_size == total,
+              after.st_mtimespec.tv_sec == info.st_mtimespec.tv_sec,
+              after.st_mtimespec.tv_nsec == info.st_mtimespec.tv_nsec else { throw Failure.source }
+        return hash.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func export(_ folders: [Folder], extras: Set<String>, to destination: URL) throws -> Manifest {
+        let tools = Set(folders.flatMap(\.toolPaths).map { URL(fileURLWithPath: $0).lastPathComponent })
+        var manifest = Manifest(version: 1, machine: machine, tools: tools.sorted())
+        let allowed = Set(folders.flatMap { folder in
+            folder.externalReferences.filter { !folder.uncheckedReferences.contains($0) && !folder.missingReferences.contains($0) }
+        })
+        guard !folders.isEmpty, extras.isSubset(of: allowed) else { throw Failure.source }
+        try publish(destination) { stage in
+            func visit(_ url: URL, path: String) throws {
+                try Task.checkCancellation()
+                guard url.path != stage.path, ProjectArchive.validPath(path) else { throw Failure.source }
+                guard LocalFiles.safe(url), ProjectArchive.eligible(url) else { manifest.skipped += 1; return }
+                guard let info = LocalFiles.statAt(url.path) else { throw Failure.source }
+                if info.st_mode & S_IFMT == S_IFDIR {
+                    for child in try LocalFiles.children(url) {
+                        try visit(child, path: path + "/" + child.lastPathComponent)
+                    }
+                } else if info.st_mode & S_IFMT == S_IFREG {
+                    let executable = info.st_mode & 0o111 != 0
+                    let hash = try copy(url, to: stage.appendingPathComponent(path), executable: executable)
+                    manifest.files.append(Entry(path: path, hash: hash, executable: executable))
+                } else { manifest.skipped += 1 }
+            }
+            let projects = folders.map(\.path).sorted()
+            for (index, path) in (projects + extras.sorted()).enumerated() {
+                let url = URL(fileURLWithPath: path)
+                let broad = ["/", fm.homeDirectoryForCurrentUser.path, "/Users", "/System", "/Library", "/private"]
+                guard !broad.contains(path), !LocalFiles.within(destination.path, path),
+                      LocalFiles.safe(url), ProjectArchive.eligible(url) else { throw Failure.source }
+                let group = index < projects.count ? "Projects" : "External"
+                let before = manifest.files.count
+                try visit(url, path: "Project/\(group)/\(index + 1)-\(url.lastPathComponent)")
+                guard manifest.files.count > before else { throw Failure.empty }
+            }
+            let data = try JSONEncoder().encode(manifest)
+            guard data.count <= 64 * 1024 * 1024 else { throw Failure.invalid }
+            try data.write(to: stage.appendingPathComponent("migration.json"), options: .withoutOverwriting)
+        }
+        return manifest
+    }
+
+    static func inspect(_ bundle: URL) throws -> Manifest {
+        try checkLocation(bundle)
+        let file = bundle.appendingPathComponent("migration.json")
+        guard LocalFiles.safe(file, allowVolume: true), let info = LocalFiles.statAt(file.path),
+              info.st_mode & S_IFMT == S_IFREG, info.st_size <= 64 * 1024 * 1024 else { throw Failure.invalid }
+        let manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: file))
+        guard manifest.version == 1, !manifest.files.isEmpty, manifest.tools.count <= 8 else { throw Failure.invalid }
+        return manifest
+    }
+
+    static func restore(_ bundle: URL, to destination: URL) throws {
+        let manifest = try inspect(bundle)
+        guard !LocalFiles.within(destination.path, bundle.path) else { throw Failure.destination }
+        try publish(destination) { stage in
+            for file in manifest.files {
+                guard ProjectArchive.validPath(file.path),
+                      file.path.hasPrefix("Project/Projects/") || file.path.hasPrefix("Project/External/") else {
+                    throw Failure.invalid
+                }
+                let hash = try copy(bundle.appendingPathComponent(file.path), to: stage.appendingPathComponent(file.path),
+                                    executable: file.executable)
+                guard hash == file.hash else { throw Failure.invalid }
+            }
+        }
     }
 }

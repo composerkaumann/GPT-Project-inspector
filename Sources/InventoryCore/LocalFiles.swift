@@ -13,10 +13,10 @@ enum LocalFiles {
     static func within(_ path: String, _ root: String) -> Bool {
         path == root || path.hasPrefix(root.hasSuffix("/") ? root : root + "/")
     }
-    static func safe(_ url: URL) -> Bool {
+    static func safe(_ url: URL, allowVolume: Bool = false) -> Bool {
         let path = url.path
         guard path.hasPrefix("/"), !path.split(separator: "/").contains(".."),
-              !within(path, "/Volumes"), !within(path, "/Network"), !within(path, "/net"),
+              (allowVolume || !within(path, "/Volumes")), !within(path, "/Network"), !within(path, "/net"),
               !path.contains("/Library/CloudStorage/"), !path.hasSuffix("/Library/CloudStorage"),
               !path.contains("/Library/Mobile Documents/"), !path.hasSuffix("/Library/Mobile Documents")
         else { return false }

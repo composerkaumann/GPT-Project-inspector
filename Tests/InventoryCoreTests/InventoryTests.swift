@@ -401,4 +401,55 @@ import Testing
         #expect(!ProjectArchive.validPath(path))
     }
 }
+
+@Test func migrationFolderRoundTrip() throws {
+    let fm = FileManager.default
+    let base = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: base) }
+    let roots = ["one/app", "two/app"].map { base.appendingPathComponent($0) }
+    let extra = base.appendingPathComponent("common.txt")
+    let payload = Data(repeating: 17, count: 2_100_000)
+    for root in roots {
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        try payload.write(to: root.appendingPathComponent("main.bin"))
+        try Data().write(to: root.appendingPathComponent(".env"))
+    }
+    try Data("common".utf8).write(to: extra)
+    var folders = roots.map { Folder(path: $0.path) }
+    folders[0].externalReferences = [extra.path]
+    let bundle = base.appendingPathComponent("migration")
+    let restored = base.appendingPathComponent("restored")
+    let report = try MigrationBundle.export(folders, extras: [extra.path], to: bundle)
+    #expect(report.files.count == 3)
+    #expect(report.skipped == 2)
+    #expect(try MigrationBundle.inspect(bundle).machine == MigrationBundle.machine)
+    try MigrationBundle.restore(bundle, to: restored)
+    #expect(try Data(contentsOf: restored.appendingPathComponent("Project/Projects/2-app/main.bin")) == payload)
+    #expect(fm.fileExists(atPath: restored.appendingPathComponent("Project/External/3-common.txt").path))
+    #expect(throws: (any Error).self) { try MigrationBundle.restore(bundle, to: restored) }
+    try Data().write(to: bundle.appendingPathComponent("Project/Projects/1-app/main.bin"))
+    let rejected = base.appendingPathComponent("rejected")
+    #expect(throws: (any Error).self) { try MigrationBundle.restore(bundle, to: rejected) }
+    #expect(!fm.fileExists(atPath: rejected.path))
+}
+
+@Test func migrationBeyondZIPLimit() throws {
+    let fm = FileManager.default
+    let base = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: base) }
+    let root = base.appendingPathComponent("large")
+    try fm.createDirectory(at: root, withIntermediateDirectories: true)
+    let file = root.appendingPathComponent("resource")
+    let size: UInt64 = 129 * 1024 * 1024
+    try Data().write(to: file)
+    let handle = try FileHandle(forWritingTo: file)
+    try handle.truncate(atOffset: size)
+    try handle.close()
+    let bundle = base.appendingPathComponent("bundle")
+    let destination = base.appendingPathComponent("result")
+    _ = try MigrationBundle.export([Folder(path: root.path)], extras: [], to: bundle)
+    try MigrationBundle.restore(bundle, to: destination)
+    let restored = destination.appendingPathComponent("Project/Projects/1-large/resource")
+    #expect(LocalFiles.statAt(restored.path)?.st_size == Int64(size))
+}
 #endif

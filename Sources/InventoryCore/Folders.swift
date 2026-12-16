@@ -307,13 +307,8 @@ extension Discovery {
         ]
         var required = Set(tools.filter { row.evidence.contains($0.0) }.flatMap { $0.1 })
         if row.git != .absent && row.git != .unknown { required.insert("git") }
-        let directories = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin",
-                           "/Applications/Xcode.app/Contents/Developer/usr/bin",
-                           "/Library/Developer/CommandLineTools/usr/bin",
-                           FileManager.default.homeDirectoryForCurrentUser.path + "/.cargo/bin"]
         for tool in required.sorted() {
-            let candidates = directories.map { $0 + "/" + tool }
-            if let path = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) {
+            if let path = LocalFiles.toolPath(tool) {
                 row.toolPaths.append(path)
             } else {
                 row.toolsNotFound.append(tool)
@@ -342,5 +337,16 @@ extension Discovery {
                 }
             }
         }
+    }
+}
+
+extension LocalFiles {
+    static func toolPath(_ tool: String) -> String? {
+        guard ["swift", "xcodebuild", "python3", "node", "npm", "cargo", "docker", "git"].contains(tool) else { return nil }
+        let directories = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin",
+                           "/Applications/Xcode.app/Contents/Developer/usr/bin",
+                           "/Library/Developer/CommandLineTools/usr/bin",
+                           FileManager.default.homeDirectoryForCurrentUser.path + "/.cargo/bin"]
+        return directories.map { $0 + "/" + tool }.first { fm.isExecutableFile(atPath: $0) }
     }
 }
