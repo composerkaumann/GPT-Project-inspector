@@ -320,4 +320,36 @@ import Testing
     inventory.folders["/second"]?.missingReferences = ["/second/library"]
     #expect(inventory.migrationCheck(for: project) == .missing)
 }
+
+@Test func localMigrationFindings() throws {
+    let fm = FileManager.default
+    let base = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: base) }
+    let root = base.appendingPathComponent("app")
+    var config = Roots(codex: base.appendingPathComponent("state"), documents: base.appendingPathComponent("docs"),
+                       support: base.appendingPathComponent("support"), additional: [root])
+    config.measure = false
+    let module = root.appendingPathComponent("node_modules/@test/pkg")
+    for folder in [config.codex, config.documents, config.support, module] {
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+    let manifest = ["dependencies": ["@test/pkg": "^1", "other": "file:" + module.path]]
+    try JSONSerialization.data(withJSONObject: manifest).write(to: root.appendingPathComponent("package.json"))
+    try Data(#"{"name":"@test/pkg","version":"1.2.3"}"#.utf8).write(to: module.appendingPathComponent("package.json"))
+    let binary = root.appendingPathComponent("native.node")
+    try (Data([0xcf, 0xfa, 0xed, 0xfe, 12, 0, 0, 1]) + Data(count: 24)).write(to: binary)
+    let audit = Auditor.scan(config)
+    let row = try #require(audit.folders[root.path])
+    #expect(row.installedModules == ["@test/pkg · 1.2.3"])
+    #expect(row.unverifiedModules == ["other"])
+    #expect(row.absoluteReferences == [module.path])
+    #expect(row.architectureWarnings == ["native.node · arm64"])
+    #expect(row.requiresMigrationReview)
+    #expect(row.toolPaths.count + row.toolsNotFound.count == 2)
+    let executable = try #require(Bundle(for: InventoryTests.self).executableURL)
+    let slices = LocalFiles.binarySlices(executable)
+    #expect(slices.contains("arm64") || slices.contains("x86_64"))
+    try Data([0xca, 0xfe, 0xba, 0xbe, 255, 255, 255, 255]).write(to: binary)
+    #expect(LocalFiles.binarySlices(binary).isEmpty)
+}
 #endif

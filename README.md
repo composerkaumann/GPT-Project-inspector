@@ -98,3 +98,9 @@ Local npm file references, Swift package paths and Python local paths or include
 Select a registered project in **Projects** to see each recorded root, its Git information, size, dependency findings and sessions referencing that path. Explicitly assigned sessions appear separately. Expand **Top-level files and folders** to list up to 100 current entries without opening their contents. This preview is also available in **Folders**.
 
 The preliminary migration check prioritizes missing roots and local references. External or unchecked paths, incomplete measurements, linked or uncertain Git layouts and relevant diagnostics call for review. A clear result covers only checked paths and does not verify a build or guarantee a complete backup.
+
+## Local migration checks
+
+Projects and Folders show common executable locations for relevant tools on the scanning Mac, absolute dependency paths, and versions read from direct npm dependencies in the project's own node_modules. A tool path may be a launcher. Packages installed through workspaces, symlinks or other environments may appear unverified. No project tools are launched, and version constraints are not evaluated.
+
+For registered roots, selected folders and identified tool-based projects, the scanner examines up to 500 direct entries each in the root, bin and lib. It reads up to 4 KiB of Mach-O headers from non-hidden executable files and .dylib, .so and .node files. Single-architecture findings warrant review when moving between Intel and Apple silicon. Header checks do not verify binary integrity, OS support, nested app bundles or the destination Mac. Local findings stay out of JSON reports.

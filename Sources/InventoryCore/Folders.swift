@@ -100,6 +100,7 @@ extension Discovery {
             if row.presence == .directory && !row.evidence.contains(.system) {
                 inspectDependencies(in: u, allowed: allowed, row: &row)
                 let linked = LocalFiles.inspectGit(u, allowed: allowed, row: &row)
+                inspectEnvironment(in: u, row: &row)
                 for path in linked {
                     result.record(path, .worktree)
                     if !visited.contains(path) { queue.append(path) }
@@ -161,6 +162,11 @@ extension Discovery {
             if cancelled() { return }
             let url = folder.appendingPathComponent(name)
             guard LocalFiles.statAt(url.path) != nil else { continue }
+            switch name {
+            case "package.json": row.evidence.insert(.node)
+            case "requirements.txt": row.evidence.insert(.python)
+            default: row.evidence.insert(.swiftPackage)
+            }
             do {
                 let data = try LocalFiles.read(url, limit: 512 * 1024)
                 let entries = try ManifestReader.entries(data, name: name)
@@ -168,7 +174,11 @@ extension Discovery {
                 for entry in entries.prefix(500) {
                     if cancelled() { return }
                     row.dependencies.append(name + " · " + entry.label)
+                    if let module = entry.module {
+                        inspectModule(module, in: folder, row: &row)
+                    }
                     guard let path = entry.path, !path.isEmpty else { continue }
+                    if path.hasPrefix("/") { row.absoluteReferences.append(path) }
                     guard !path.contains("\0"), !path.hasPrefix("~"), !path.contains("$") else {
                         row.uncheckedReferences.append(path)
                         continue
@@ -200,6 +210,7 @@ private enum ManifestReader {
     struct Entry {
         let label: String
         var path: String? = nil
+        var module: String? = nil
     }
 
     static func entries(_ data: Data, name: String) throws -> [Entry] {
@@ -213,7 +224,7 @@ private enum ManifestReader {
                     guard let spec = items[key] else { continue }
                     let path = spec.hasPrefix("file:") ? String(spec.dropFirst(5)) : nil
                     let version = spec.range(of: #"^[0-9a-zA-Z.*~^<>= |+-]+$"#, options: .regularExpression) != nil ? " " + spec : ""
-                    entries.append(Entry(label: group + " · " + key + version, path: path))
+                    entries.append(Entry(label: group + " · " + key + version, path: path, module: key))
                 }
             }
             return entries
@@ -254,6 +265,82 @@ private enum ManifestReader {
             if source.substring(with: match.range(at: 1)) == "path" { return Entry(label: value, path: value) }
             guard let url = URLComponents(string: value), !url.path.isEmpty else { return nil }
             return Entry(label: (url.path as NSString).lastPathComponent)
+        }
+    }
+}
+
+extension Discovery {
+    private func inspectModule(_ name: String, in folder: URL, row: inout Folder) {
+        guard name.range(of: #"\A(?:@[A-Za-z0-9_-][\w.-]*/)?[A-Za-z0-9_-][\w.-]*\z"#,
+                         options: .regularExpression) != nil else {
+            row.unverifiedModules.append(name)
+            return
+        }
+        let url = folder.appendingPathComponent("node_modules/\(name)/package.json")
+        guard let data = try? LocalFiles.read(url, limit: 512 * 1024),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              json["name"] as? String == name, let version = json["version"] as? String else {
+            row.unverifiedModules.append(name)
+            return
+        }
+        row.installedModules.append("\(name) · \(version)")
+    }
+
+    private func inspectEnvironment(in folder: URL, row: inout Folder) {
+        if !row.projects.isEmpty {
+            for entry in children(folder).prefix(500) where LocalFiles.safe(entry) {
+                switch entry.lastPathComponent {
+                case "Cargo.toml": row.evidence.insert(.rust)
+                case "pyproject.toml", "setup.py": row.evidence.insert(.python)
+                case "Dockerfile", "compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml":
+                    row.evidence.insert(.docker)
+                default:
+                    if ["xcodeproj", "xcworkspace"].contains(entry.pathExtension), LocalFiles.directory(entry) {
+                        row.evidence.insert(.xcode)
+                    }
+                }
+            }
+        }
+        let tools: [(Evidence, [String])] = [
+            (.swiftPackage, ["swift"]), (.xcode, ["xcodebuild"]), (.python, ["python3"]),
+            (.node, ["node", "npm"]), (.rust, ["cargo"]), (.docker, ["docker"])
+        ]
+        var required = Set(tools.filter { row.evidence.contains($0.0) }.flatMap { $0.1 })
+        if row.git != .absent && row.git != .unknown { required.insert("git") }
+        let directories = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin",
+                           "/Applications/Xcode.app/Contents/Developer/usr/bin",
+                           "/Library/Developer/CommandLineTools/usr/bin",
+                           FileManager.default.homeDirectoryForCurrentUser.path + "/.cargo/bin"]
+        for tool in required.sorted() {
+            let candidates = directories.map { $0 + "/" + tool }
+            if let path = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) {
+                row.toolPaths.append(path)
+            } else {
+                row.toolsNotFound.append(tool)
+            }
+        }
+
+        guard !required.isEmpty || !row.projects.isEmpty || row.evidence.contains(.extra) else { return }
+        for relative in ["", "bin", "lib"] {
+            let directory = relative.isEmpty ? folder : folder.appendingPathComponent(relative)
+            guard LocalFiles.directory(directory) else { continue }
+            let entries = children(directory)
+            if entries.count > 500 { result.notice("Binary check limited to 500 entries per directory.", directory.path) }
+            for file in entries.prefix(500) {
+                if cancelled() { return }
+                guard !file.lastPathComponent.hasPrefix("."), let info = LocalFiles.statAt(file.path),
+                      info.st_mode & S_IFMT == S_IFREG else { continue }
+                let library = ["dylib", "so", "node"].contains(file.pathExtension)
+                guard library || info.st_mode & 0o111 != 0 else { continue }
+                let name = relative.isEmpty ? file.lastPathComponent : relative + "/" + file.lastPathComponent
+                switch LocalFiles.binarySlices(file) {
+                case ["arm64", "x86_64"]: row.universalBinaries.append(name)
+                case let slices where !slices.isEmpty:
+                    row.architectureWarnings.append(name + " · " + slices.sorted().joined(separator: ", "))
+                default:
+                    if library { row.architectureWarnings.append(name) }
+                }
+            }
         }
     }
 }

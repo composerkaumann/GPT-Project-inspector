@@ -320,6 +320,7 @@ private struct FolderOverview: View {
         VStack(alignment: .leading, spacing: 12) {
             field("Folder", [f.path, f.presence.rawValue])
             field("Evidence", f.evidence.map(\.rawValue).sorted())
+            EnvironmentFindings(folder: f)
             if !f.dependencies.isEmpty {
                 field(String(localized: "Dependency declarations"), f.dependencies)
             }
@@ -359,11 +360,11 @@ private struct MigrationSummary: View {
                     Label("Missing folder or local dependency", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)
                 case .review:
-                    Label("Review paths and scan diagnostics", systemImage: "magnifyingglass")
+                    Label("Review migration findings and scan diagnostics", systemImage: "magnifyingglass")
                 case .noKnownIssues:
                     Label("No known issues in checked paths", systemImage: "checkmark.circle")
                 }
-                Text("Preliminary check only. Installed tools and build compatibility are unverified.")
+                Text("Checks cover this Mac only. Tool paths may be launchers. Builds and version compatibility are unverified.")
                     .font(.callout).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity, alignment: .leading)
         } label: {
@@ -402,6 +403,38 @@ private struct RootFiles: View {
                         }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+private struct EnvironmentFindings: View {
+    let folder: Folder
+
+    var body: some View {
+        if folder.requiresMigrationReview {
+            Label("Migration review needed", systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.orange)
+        }
+        if !folder.toolsNotFound.isEmpty {
+            field(String(localized: "Tools not found in common locations"), folder.toolsNotFound)
+        }
+        if !folder.absoluteReferences.isEmpty {
+            field(String(localized: "Absolute dependency paths"), folder.absoluteReferences)
+        }
+        if !folder.architectureWarnings.isEmpty {
+            field(String(localized: "Single or unverified architecture"), folder.architectureWarnings)
+        }
+        if !folder.unverifiedModules.isEmpty {
+            field(String(localized: "Unverified in local node_modules"), folder.unverifiedModules)
+        }
+        if !folder.toolPaths.isEmpty {
+            field(String(localized: "Tool paths on this Mac"), folder.toolPaths)
+        }
+        if !folder.universalBinaries.isEmpty {
+            field(String(localized: "Binaries with arm64 and x86_64 headers"), folder.universalBinaries)
+        }
+        if !folder.installedModules.isEmpty {
+            field(String(localized: "Local Node.js package versions"), folder.installedModules)
         }
     }
 }

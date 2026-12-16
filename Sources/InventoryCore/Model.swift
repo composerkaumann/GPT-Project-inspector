@@ -86,6 +86,18 @@ public enum GitKind: String, Codable {
 }
 
 public struct Folder: Identifiable {
+    public var toolPaths = [String]()
+    public var toolsNotFound = [String]()
+    public var absoluteReferences = [String]()
+    public var installedModules = [String]()
+    public var unverifiedModules = [String]()
+    public var universalBinaries = [String]()
+    public var architectureWarnings = [String]()
+    public var requiresMigrationReview: Bool {
+        !toolsNotFound.isEmpty || !absoluteReferences.isEmpty ||
+        !unverifiedModules.isEmpty || !architectureWarnings.isEmpty
+    }
+
     public var dependencies = [String]()
     public var missingReferences = [String]()
     public var uncheckedReferences = [String]()
@@ -202,7 +214,7 @@ public extension Inventory {
             return .missing
         }
         if rows.count != project.roots.count || rows.contains(where: {
-            $0.presence != .directory || $0.partial || !$0.externalReferences.isEmpty ||
+            $0.requiresMigrationReview || $0.presence != .directory || $0.partial || !$0.externalReferences.isEmpty ||
             !$0.uncheckedReferences.isEmpty || $0.git != .checkout && $0.git != .absent
         }) { return .review }
         if diagnostics.contains(where: { issue in

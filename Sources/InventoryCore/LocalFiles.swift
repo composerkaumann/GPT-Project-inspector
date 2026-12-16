@@ -144,3 +144,33 @@ enum LocalFiles {
     }
 }
 
+
+extension LocalFiles {
+    // Mach-O 64-bit headers are little endian on both Macs. Fat headers use network order.
+    static func binarySlices(_ url: URL) -> Set<String> {
+        guard safe(url) else { return [] }
+        let fd = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { return [] }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              let data = try? handle.read(upToCount: 4096), data.count >= 8 else { return [] }
+        func word(_ offset: Int) -> UInt32 {
+            data[offset..<(offset + 4)].reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
+        }
+        func cpu(_ type: UInt32) -> String {
+            switch type {
+            case 0x0100000c: return "arm64"
+            case 0x01000007: return "x86_64"
+            default: return "?"
+            }
+        }
+        let magic = word(0)
+        if magic == 0xcffaedfe, data.count >= 32 { return [cpu(word(4).byteSwapped)] }
+        guard magic == 0xcafebabe || magic == 0xcafebabf else { return [] }
+        let stride = magic == 0xcafebabe ? 20 : 32
+        let count = Int(word(4))
+        guard count > 0, count <= (data.count - 8) / stride else { return [] }
+        return Set((0..<count).map { cpu(word(8 + $0 * stride)) })
+    }
+}
