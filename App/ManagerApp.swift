@@ -48,9 +48,12 @@ final class AuditModel: ObservableObject {
     @Published var backupStatus = ""
     @Published var backupBytes: Int64?
     @Published var versions = [MigrationBundle.Version]()
+    @Published var historyReport: GitHistoryReport?
+    @Published var historyPath = ""
+    @Published var historyFailure: String?
     @Published var duplicateReport: DuplicateReport?
     @Published var inventory: Inventory? {
-        didSet { duplicateReport = nil }
+        didSet { duplicateReport = nil; historyReport = nil; historyPath = ""; historyFailure = nil }
     }
     @Published var running = false
     @Published var status = ""
@@ -71,6 +74,54 @@ final class AuditModel: ObservableObject {
             }
         }
     }
+    func readHistory(_ folder: Folder) {
+        guard !running else { return }
+        running = true
+        status = String(localized: "Reading local Git objects")
+        historyReport = nil
+        historyFailure = nil
+        historyPath = folder.path
+        job = Task.detached(priority: .utility) {
+            let result = Result { try GitHistoryReport.analyze(folder) }
+            let cancelled = Task.isCancelled
+            await MainActor.run {
+                self.running = false
+                self.job = nil
+                self.status = ""
+                if cancelled { self.historyPath = ""; return }
+                switch result {
+                case .success(let report): self.historyReport = report
+                case .failure(let error): self.historyFailure = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    func trashArtifact(_ item: DiskUsage.Artifact) {
+        guard !running else { return }
+        running = true
+        status = String(localized: "Rechecking selected build")
+        job = Task.detached(priority: .userInitiated) {
+            do {
+                try item.validateForTrash()
+                try Task.checkCancellation()
+                try FileManager.default.trashItem(at: URL(fileURLWithPath: item.id), resultingItemURL: nil)
+                await MainActor.run {
+                    self.running = false
+                    self.job = nil
+                    self.scan()
+                }
+            } catch {
+                await MainActor.run {
+                    self.running = false
+                    self.job = nil
+                    self.status = ""
+                    if !(error is CancellationError) { self.error = error.localizedDescription }
+                }
+            }
+        }
+    }
+
     func analyzeDuplicates(_ paths: [String]) {
         guard !running else { return }
         duplicateReport = nil
@@ -275,7 +326,7 @@ struct ManagerView: View {
             Button("OK") { model.transferResult = nil }
         } message: { Text(model.transferResult ?? "") }
         .onChange(of: page) { _, _ in query = ""; selected = nil }
-        .alert("Export could not finish", isPresented: Binding(get: { model.error != nil }, set: { _ in model.error = nil })) {
+        .alert("Operation could not finish", isPresented: Binding(get: { model.error != nil }, set: { _ in model.error = nil })) {
             Button("OK") { model.error = nil }
         } message: { Text(model.error ?? "") }
     }
@@ -961,6 +1012,8 @@ private struct DuplicateResults: View {
 }
 
 private struct DiskBrowser: View {
+    @EnvironmentObject private var model: AuditModel
+    @State private var pendingTrash: DiskUsage.Artifact?
     let audit: Inventory
     @State private var days = 0
     @State private var minimum = 10
@@ -978,6 +1031,11 @@ private struct DiskBrowser: View {
                 if rows.isEmpty { Text("Enable folder measurement in Scan locations and run the audit.") }
                 if audit.folders.values.contains(where: \.partial) || rows.contains(where: \.partial) { Label("Some folders were only partially measured.", systemImage: "exclamationmark.triangle") }
             }
+            StorageBars(rows: Array(visible.prefix(8)))
+            HistorySection(rows: audit.folders.values.filter {
+                [.checkout, .linked, .separate].contains($0.git) &&
+                (filter.isEmpty || $0.path.localizedCaseInsensitiveContains(filter))
+            }.sorted { $0.path < $1.path })
             Section("Builds, releases and archives") {
                 Picker("Last file change", selection: $days) {
                     Text("Any time").tag(0)
@@ -985,11 +1043,20 @@ private struct DiskBrowser: View {
                     Text("Over 90 days ago").tag(90)
                     Text("Over 180 days ago").tag(180)
                 }.pickerStyle(.segmented)
-                Text("Candidates by path and file type. Package contents count under the package. Other build rows exclude those packages. Age filters exclude incomplete scans.")
+                Text("Candidates by path and file type. Parent sizes include nested packages. The candidate total counts them once. Age filters exclude incomplete scans.")
                 Text("Matching entries: \(products.count)")
+                let potential = candidates(products)
+                Text("Old build candidates: \(potential.count) · \(potential.reduce(Int64(0)) { $0 + $1.bytes }, format: .byteCount(style: .file)) logical")
+                Text("Review items older than 30 days individually. Moving to Trash does not immediately free space.")
                 if products.isEmpty { Text("No matching build or archive entries.") }
                 ForEach(products) { item in
-                    DiskLine(path: item.id, bytes: item.bytes, date: item.latest)
+                    HStack {
+                        DiskLine(path: item.id, bytes: item.bytes, date: item.latest)
+                        if item.canReview {
+                            Button("Review…") { pendingTrash = item }
+                                .buttonStyle(.borderless).disabled(model.running)
+                        }
+                    }
                 }
             }
             Section("Largest files and Git") {
@@ -1033,6 +1100,25 @@ private struct DiskBrowser: View {
                 }
             }
         }
+        .alert("Move this item to Trash?", isPresented: Binding(get: { pendingTrash != nil }, set: { if !$0 { pendingTrash = nil } }), presenting: pendingTrash) { item in
+            Button("Cancel", role: .cancel) {}
+            Button("Move to Trash", role: .destructive) { model.trashArtifact(item) }
+        } message: { item in
+            Text("\(item.id)\n\nThe entire item (\(item.bytes, format: .byteCount(style: .file))) will be moved. Check for release archives, signing resources or source files you still need. Git history will not be rewritten.")
+        }
+    }
+
+    private func candidates(_ products: [DiskUsage.Artifact]) -> [DiskUsage.Artifact] {
+        let eligible = products.filter(\.canReview)
+        let paths = Set(eligible.map(\.id))
+        return eligible.filter { item in
+            var path = (item.id as NSString).deletingLastPathComponent
+            while path.count > 1 {
+                if paths.contains(path) { return false }
+                path = (path as NSString).deletingLastPathComponent
+            }
+            return true
+        }
     }
 
     private func artifacts(_ rows: [Folder]) -> [DiskUsage.Artifact] {
@@ -1041,7 +1127,8 @@ private struct DiskBrowser: View {
             for item in row.usage.artifacts.values {
                 let path = row.path + "/" + item.id
                 if let previous = unique[path], previous.bytes >= item.bytes { continue }
-                unique[path] = DiskUsage.Artifact(id: path, bytes: item.bytes, latest: item.latest)
+                unique[path] = DiskUsage.Artifact(id: path, bytes: item.bytes, latest: item.latest,
+                                                  signature: item.signature, fileCount: item.fileCount, complete: !row.partial)
             }
         }
         return unique.values.filter { days == 0 || $0.latest.timeIntervalSinceNow < -Double(days) * 86400 }
@@ -1146,5 +1233,69 @@ private struct BackupView: View {
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         return panel.runModal() == .OK ? panel.url : nil
+    }
+}
+
+private struct StorageBars: View {
+    let rows: [Folder]
+
+    var body: some View {
+        if let largest = rows.first?.bytes, largest > 0 {
+            Section("Largest folders · relative size") {
+                ForEach(rows) { row in
+                    VStack(alignment: .leading) {
+                        DiskLine(path: row.path, bytes: row.bytes ?? 0)
+                        ProgressView(value: Double(row.bytes ?? 0), total: Double(largest))
+                            .accessibilityLabel(Text(verbatim: row.path))
+                        if row.partial { Text("Partial measurement").foregroundStyle(.orange) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct HistorySection: View {
+    @EnvironmentObject private var model: AuditModel
+    let rows: [Folder]
+    @State private var historicalOnly = false
+
+    var body: some View {
+        Section("Git history · largest objects") {
+            Text("Reads local refs with Git. Each blob has one sample path. Historical sizes include other branches and tags. Rewriting history is outside this audit.")
+            if rows.isEmpty { Text("No verified repositories match the current filter.") }
+            ForEach(rows) { row in
+                HStack {
+                    Text(verbatim: row.path).textSelection(.enabled)
+                    Spacer()
+                    Button("Analyze History") { model.readHistory(row) }
+                        .disabled(model.running).buttonStyle(.borderless)
+                }
+            }
+            if !model.historyPath.isEmpty {
+                Text(verbatim: model.historyPath).font(.headline)
+            }
+            if let failure = model.historyFailure { Text(verbatim: failure).foregroundStyle(.orange) }
+            if let report = model.historyReport {
+                Text("Unique blobs: \(report.count) · Showing up to 200 by original size")
+                if report.hasHead {
+                    Text("Stored bytes for older or other-branch content: \(report.historicalBytes, format: .byteCount(style: .file))")
+                    Toggle("Only content absent from HEAD", isOn: $historicalOnly)
+                } else { Text("HEAD unavailable. Current and historical content cannot be distinguished.") }
+                ForEach(report.largest.filter { !historicalOnly || !report.hasHead || $0.state == .absent || $0.state == .previous }) { blob in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: blob.path).font(.headline)
+                        switch blob.state {
+                        case .current: Text("Content present in HEAD")
+                        case .previous: Text("Earlier or alternate version").foregroundStyle(.orange)
+                        case .absent: Text("Path absent from HEAD").foregroundStyle(.orange)
+                        case .unknown: Text("Path status unknown")
+                        }
+                        Text("Original: \(blob.bytes, format: .byteCount(style: .file)) · Stored: \(blob.stored, format: .byteCount(style: .file))")
+                        Text(verbatim: blob.id).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    }.textSelection(.enabled)
+                }
+            }
+        }
     }
 }

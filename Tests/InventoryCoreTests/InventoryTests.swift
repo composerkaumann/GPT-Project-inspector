@@ -637,4 +637,71 @@ import CryptoKit
     #expect(throws: (any Error).self) { try MigrationBundle.verifyVersion(first.id) }
     #expect(throws: (any Error).self) { try MigrationBundle.backup([folder], store: source) }
 }
+
+@Test func gitHistoryIncludesRemovedAndReplacedFiles() throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    try fm.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: root) }
+    func git(_ arguments: [String]) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        process.currentDirectoryURL = root
+        process.environment = ["PATH": "/usr/bin:/bin", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"]
+        process.arguments = ["-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
+                             "-c", "core.hooksPath=/dev/null"] + arguments
+        try process.run()
+        process.waitUntilExit()
+        try #require(process.terminationStatus == 0)
+    }
+    try git(["init", "-q"])
+    let removed = root.appendingPathComponent("old release.zip")
+    let changed = root.appendingPathComponent("main")
+    try Data(repeating: 65, count: 20000).write(to: removed)
+    try Data("first".utf8).write(to: changed)
+    try git(["add", "."])
+    try git(["commit", "-qm", "first"])
+    try fm.removeItem(at: removed)
+    try Data("second".utf8).write(to: changed)
+    try git(["commit", "-qam", "second"])
+    try git(["repack", "-ad"])
+    var folder = Folder(path: root.path)
+    _ = LocalFiles.inspectGit(root, allowed: [root], row: &folder)
+    let report = try GitHistoryReport.analyze(folder)
+    #expect(report.count == 3)
+    #expect(report.largest.first?.path == "old release.zip")
+    #expect(report.largest.first?.state == .absent)
+    #expect(report.largest.contains { $0.state == .previous && $0.path == "main" })
+    #expect(report.largest.contains { $0.state == .current && $0.bytes == 6 })
+    #expect(report.historicalBytes > 0)
+}
+
+@Test func buildReviewRechecksWholeTree() throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: root) }
+    let release = root.appendingPathComponent("build/Release")
+    let app = release.appendingPathComponent("Example.app")
+    try fm.createDirectory(at: app, withIntermediateDirectories: true)
+    let executable = app.appendingPathComponent("Example")
+    for url in [executable, release.appendingPathComponent("notes")] {
+        try Data("old".utf8).write(to: url)
+        try fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -100 * 86400)], ofItemAtPath: url.path)
+    }
+    var budget = 100
+    var usage = DiskUsage()
+    let (_, partial) = LocalFiles.measure(root, usage: &usage, remaining: &budget, cancelled: { false })
+    let row = try #require(usage.artifacts["build/Release"])
+    #expect(row.bytes == 6)
+    #expect(usage.artifacts["build/Release/Example.app"]?.bytes == 3)
+    var item = DiskUsage.Artifact(id: release.path, bytes: row.bytes, latest: row.latest,
+                                  signature: row.signature, fileCount: row.fileCount, complete: !partial)
+    try item.validateForTrash()
+    item.complete = false
+    #expect(throws: (any Error).self) { try item.validateForTrash() }
+    item.complete = true
+    try Data("new".utf8).write(to: executable)
+    #expect(throws: (any Error).self) { try item.validateForTrash() }
+    #expect(fm.fileExists(atPath: executable.path))
+}
 #endif

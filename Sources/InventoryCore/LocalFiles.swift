@@ -96,7 +96,7 @@ enum LocalFiles {
                 case S_IFREG:
                     bytes += s.st_size
                     usage.record(prefix + item.lastPathComponent, bytes: s.st_size, allocated: s.st_blocks * 512,
-                                 modified: Date(timeIntervalSince1970: Double(s.st_mtimespec.tv_sec)))
+                                 modified: Date(timeIntervalSince1970: Double(s.st_mtimespec.tv_sec)), info: s)
                 case S_IFDIR: if safe(item) { stack.append((item, prefix + item.lastPathComponent + "/")) } else { partial = true }
                 default: break
                 }
@@ -329,6 +329,33 @@ struct DiskUsage {
         let id: String
         var bytes: Int64 = 0
         var latest: Date
+        var signature = 0
+        var fileCount = 0
+        var complete = false
+
+        mutating func include(_ info: stat) {
+            var hasher = Hasher()
+            hasher.combine(info.st_dev)
+            hasher.combine(info.st_ino)
+            hasher.combine(info.st_size)
+            hasher.combine(info.st_mtimespec.tv_sec)
+            hasher.combine(info.st_mtimespec.tv_nsec)
+            hasher.combine(info.st_ctimespec.tv_sec)
+            hasher.combine(info.st_ctimespec.tv_nsec)
+            signature &+= hasher.finalize()
+            fileCount += 1
+        }
+
+        var canReview: Bool {
+            guard complete, latest.timeIntervalSinceNow < -30 * 86400 else { return false }
+            let url = URL(fileURLWithPath: id, isDirectory: false)
+            let components = url.pathComponents.map { $0.lowercased() }
+            guard !components.contains(".git") else { return false }
+            let builds = ["build", "builds", ".build", "dist", "release", "releases", "debug", "target"]
+            let xcode = id.contains("/Library/Developer/Xcode/DerivedData/") ||
+                        id.contains("/Library/Developer/Xcode/Archives/")
+            return xcode || builds.contains(where: components.contains) || ["xcarchive", "xcresult", "dsym"].contains(url.pathExtension.lowercased())
+        }
     }
     var artifacts = [String: Artifact]()
     var derivedData = false
@@ -341,26 +368,27 @@ struct DiskUsage {
     var directories = [String: Int64]()
     var indexChecked = false
 
-    mutating func record(_ path: String, bytes: Int64, allocated: Int64, modified: Date) {
+    mutating func record(_ path: String, bytes: Int64, allocated: Int64, modified: Date, info: stat) {
         let parts = path.split(separator: "/")
         let names: Set<String> = ["build", "builds", ".build", "dist", "target", "release", "releases", "debug", "deriveddata"]
         let packages = [".app", ".xcarchive", ".dsym", ".xcresult", ".framework", ".pkg", ".dmg", ".ipa", ".zip"]
-        var group: String?
-        if derivedData { group = parts.first.map(String.init) }
+        var groups = [String]()
+        if derivedData, let first = parts.first { groups.append(String(first)) }
         else if !path.hasPrefix(".git/") {
             for (i, part) in parts.enumerated() {
                 let lower = part.lowercased()
                 if packages.contains(where: { lower.hasSuffix($0) }) {
-                    group = parts[...i].joined(separator: "/")
+                    groups.append(parts[...i].joined(separator: "/"))
                     break
                 }
                 if names.contains(lower) && i + 1 < parts.count {
-                    group = parts[...i].joined(separator: "/")
+                    groups.append(parts[...i].joined(separator: "/"))
                 }
             }
         }
-        if let group {
+        for group in groups {
             var item = artifacts[group] ?? Artifact(id: group, latest: modified)
+            item.include(info)
             item.bytes += bytes
             item.latest = max(item.latest, modified)
             artifacts[group] = item
@@ -416,5 +444,153 @@ struct DiskUsage {
             offset += 8 + number(offset + 4, 4)
         }
         return offset == end ? paths : nil
+    }
+}
+
+struct GitHistoryReport {
+    struct Blob: Identifiable {
+        enum State { case current, previous, absent, unknown }
+        let id: String
+        let path: String
+        let bytes: Int64
+        let stored: Int64
+        let state: State
+    }
+
+    var largest = [Blob]()
+    var count = 0
+    var historicalBytes: Int64 = 0
+    var hasHead = false
+
+    enum Problem: LocalizedError {
+        case unavailable, limit
+        var errorDescription: String? {
+            switch self {
+            case .unavailable: return String(localized: "Cannot read local Git history. Check Git installation, repository access and available commits.")
+            case .limit: return String(localized: "History exceeds the analysis limit of 128 MiB of object metadata.")
+            }
+        }
+    }
+
+    // Run plumbing commands only, with no shell, interactive prompts, hooks or lazy network fetches.
+    private static func command(_ admin: String, _ arguments: [String]) -> Process {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        process.environment = ["PATH": "/usr/bin:/bin", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1",
+                               "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_OPTIONAL_LOCKS": "0",
+                               "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""]
+        process.arguments = ["--no-pager", "--no-replace-objects", "--git-dir=" + admin,
+                             "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
+                             "-c", "core.quotePath=false"] + arguments
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        return process
+    }
+
+    private static func read(_ process: Process, from upstream: Process? = nil) throws -> Data {
+        let output = Pipe()
+        process.standardOutput = output
+        if let upstream {
+            let pipe = Pipe()
+            upstream.standardOutput = pipe
+            process.standardInput = pipe
+        }
+        try process.run()
+        defer {
+            if process.isRunning { process.terminate() }
+            if let upstream, upstream.isRunning { upstream.terminate() }
+        }
+        try upstream?.run()
+        var data = Data()
+        while let chunk = try output.fileHandleForReading.read(upToCount: 65536), !chunk.isEmpty {
+            try Task.checkCancellation()
+            guard data.count + chunk.count <= 128 * 1024 * 1024 else { throw Problem.limit }
+            data.append(chunk)
+        }
+        process.waitUntilExit()
+        upstream?.waitUntilExit()
+        guard process.terminationStatus == 0, upstream == nil || upstream?.terminationStatus == 0 else { throw Problem.unavailable }
+        return data
+    }
+
+    static func analyze(_ folder: Folder) throws -> GitHistoryReport {
+        let admin = folder.gitReference.isEmpty ? folder.path + "/.git" : folder.gitReference
+        guard [.checkout, .linked, .separate].contains(folder.git),
+              LocalFiles.directory(URL(fileURLWithPath: admin)),
+              LocalFiles.directory(URL(fileURLWithPath: folder.gitCommon)) else { throw Problem.unavailable }
+        var result = GitHistoryReport()
+        var current = Set<String>()
+        var paths = Set<String>()
+        do {
+            let tree = try read(command(admin, ["ls-tree", "-r", "-z", "HEAD"]))
+            for line in tree.split(separator: 0) {
+                guard let tab = line.firstIndex(of: 9),
+                      let oid = line[..<tab].split(separator: 32).last else { continue }
+                current.insert(String(decoding: oid, as: UTF8.self))
+                paths.insert(String(decoding: line[line.index(after: tab)...], as: UTF8.self))
+            }
+            result.hasHead = true
+        } catch Problem.unavailable { result.hasHead = false }
+        try Task.checkCancellation()
+        let objects = command(admin, ["rev-list", "--objects", "--all"])
+        let sizes = command(admin, ["cat-file", "--batch-check=%(objecttype) %(objectname) %(objectsize) %(objectsize:disk) %(rest)"])
+        let metadata = try read(sizes, from: objects)
+        for line in metadata.split(separator: 10) {
+            try Task.checkCancellation()
+            let fields = line.split(separator: 32, maxSplits: 4, omittingEmptySubsequences: false)
+            guard fields.count == 5 else { throw Problem.unavailable }
+            guard fields[0].elementsEqual("blob".utf8) else { continue }
+            let oid = String(decoding: fields[1], as: UTF8.self)
+            let path = String(decoding: fields[4], as: UTF8.self)
+            guard let size = Int64(String(decoding: fields[2], as: UTF8.self)),
+                  let stored = Int64(String(decoding: fields[3], as: UTF8.self)) else { throw Problem.unavailable }
+            let state: Blob.State
+            if current.contains(oid) { state = .current }
+            else if !result.hasHead || path.isEmpty || path.hasPrefix("\"") { state = .unknown }
+            else { state = paths.contains(path) ? .previous : .absent }
+            result.count += 1
+            if state == .absent || state == .previous { result.historicalBytes += stored }
+            result.largest.append(Blob(id: oid, path: path, bytes: size, stored: stored, state: state))
+            if result.largest.count == 1000 {
+                result.largest = Array(result.largest.sorted { $0.bytes > $1.bytes }.prefix(200))
+            }
+        }
+        result.largest = Array(result.largest.sorted { $0.bytes > $1.bytes }.prefix(200))
+        return result
+    }
+}
+
+extension DiskUsage.Artifact {
+    enum ReviewError: LocalizedError {
+        case changed
+        var errorDescription: String? {
+            String(localized: "The item changed, contains unmeasured entries or is no longer eligible. Refresh the audit and review it in Finder.")
+        }
+    }
+
+    func validateForTrash() throws {
+        guard canReview else { throw ReviewError.changed }
+        var pending = [URL(fileURLWithPath: id)]
+        var checked = DiskUsage.Artifact(id: id, latest: latest)
+        var remaining = 300_000
+        while let item = pending.popLast() {
+            try Task.checkCancellation()
+            remaining -= 1
+            guard remaining >= 0, LocalFiles.safe(item), item.lastPathComponent.lowercased() != ".git",
+                  let info = LocalFiles.statAt(item.path) else { throw ReviewError.changed }
+            switch info.st_mode & S_IFMT {
+            case S_IFDIR:
+                let children = try LocalFiles.children(item)
+                guard !children.isEmpty else { throw ReviewError.changed }
+                pending.append(contentsOf: children)
+            case S_IFREG:
+                checked.include(info)
+                checked.bytes += info.st_size
+            default: throw ReviewError.changed
+            }
+        }
+        guard checked.fileCount == fileCount, checked.bytes == bytes, checked.signature == signature else {
+            throw ReviewError.changed
+        }
     }
 }
