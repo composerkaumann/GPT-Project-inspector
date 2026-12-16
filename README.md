@@ -86,3 +86,9 @@ The inventory and report model are independent of the SwiftUI views. The release
 
 OpenAI describes the state directory and configurable home in [Advanced configuration](https://learn.chatgpt.com/docs/config-file/config-advanced). Its desktop guide distinguishes local folders, projects, chat history and cross-device access in [Projects and chats](https://learn.chatgpt.com/docs/projects). The documented checkout and shared repository model is in [Git worktrees](https://learn.chatgpt.com/docs/environments/git-worktrees). Account-side project sources and uploaded files are described in [Projects in ChatGPT](https://help.openai.com/en/articles/10169521-projects-in-chatgpt). The SQLite layouts and desktop setting keys in this implementation come from local observation.
 
+
+## Dependency inspection
+
+After an audit, select a folder in **Folders** to review declarations from files directly inside it. The scanner reads npm dependency groups in package.json, common requirements.txt entries, literal SwiftPM package paths and URLs in Package.swift, and pins in Package.resolved. It never runs project code or installs packages. Swift and Python recognition is approximate. Dynamic declarations, nested includes and unsupported syntax may be missed. Installed versions and registry availability are not checked.
+
+Local npm file references, Swift package paths and Python local paths or includes are checked for existence. Paths outside the project are listed separately. Paths outside the selected scan roots and symlinks remain unchecked. Each manifest is limited to 512 KiB and 500 displayed entries. See Diagnostics for read errors and limits. Dependency details stay out of the redacted export.

@@ -265,4 +265,41 @@ import Testing
     #expect(row.sessions.isEmpty)
     #expect(inventory.folders.keys.filter { $0.hasPrefix(root.path + "/") } == [project.path])
 }
+
+@Test func dependencyScopeAndPrivacy() throws {
+    let fm = FileManager.default
+    let base = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: base) }
+    let root = base.appendingPathComponent("code")
+    let project = root.appendingPathComponent("app")
+    var config = Roots(codex: base.appendingPathComponent("state"), documents: base.appendingPathComponent("docs"),
+                       support: base.appendingPathComponent("support"), additional: [root])
+    config.measure = false
+    for folder in [config.codex, config.documents, config.support, project, root.appendingPathComponent("shared")] {
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+    try fm.createSymbolicLink(at: project.appendingPathComponent("alias"), withDestinationURL: root)
+    let files = [
+        "package.json": #"{"dependencies":{"privateModule":"file:../shared","other":"file:../../outside","web":"https://secret@host/pkg"}}"#,
+        "Package.swift": #".package(path: "missing")"#,
+        "Package.resolved": #"{"pins":[{"identity":"library","state":{"version":"1.2.3"}}]}"#,
+        "requirements.txt": "requests==2.0\n-r alias/private.txt\n-r extras.txt\n# comment"
+    ]
+    for (name, contents) in files {
+        try Data(contents.utf8).write(to: project.appendingPathComponent(name))
+    }
+    let inventory = Auditor.scan(config)
+    let row = try #require(inventory.folders[project.path])
+    #expect(row.dependencies.count == 8)
+    #expect(row.dependencies.contains("Package.resolved · library 1.2.3"))
+    #expect(!row.dependencies.joined().contains("secret"))
+    #expect(row.externalReferences.count == 2)
+    #expect(row.uncheckedReferences == [base.path + "/outside", project.path + "/alias/private.txt"])
+    #expect(Set(row.missingReferences) == [project.path + "/missing", project.path + "/extras.txt"])
+    let report = try inventory.redactedReport()
+    #expect(!String(decoding: report, as: UTF8.self).contains("privateModule"))
+    try Data("{".utf8).write(to: project.appendingPathComponent("package.json"))
+    let updated = Auditor.scan(config)
+    #expect(updated.diagnostics.count > inventory.diagnostics.count)
+}
 #endif

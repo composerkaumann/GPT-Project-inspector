@@ -270,6 +270,18 @@ struct ManagerView: View {
                 } else if let f = audit.folders[id] {
                     field("Folder", [f.path, f.presence.rawValue])
                     field("Evidence", f.evidence.map(\.rawValue).sorted())
+                    if !f.dependencies.isEmpty {
+                        field(String(localized: "Dependency declarations"), f.dependencies)
+                    }
+                    if !f.missingReferences.isEmpty {
+                        field(String(localized: "Missing local dependencies"), f.missingReferences)
+                    }
+                    if !f.externalReferences.isEmpty {
+                        field(String(localized: "Dependencies outside this folder"), f.externalReferences)
+                    }
+                    if !f.uncheckedReferences.isEmpty {
+                        field(String(localized: "Unchecked dependency paths"), f.uncheckedReferences)
+                    }
                     field("Size", [(f.bytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "Unmeasured") + (f.partial ? " · partial" : "")])
                     field("Git at this path", [f.git.rawValue, f.branch].filter { !$0.isEmpty })
                     if !f.gitReference.isEmpty { field("Git directory pointer", [f.gitReference]) }

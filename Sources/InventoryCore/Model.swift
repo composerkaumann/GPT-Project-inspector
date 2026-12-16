@@ -86,6 +86,10 @@ public enum GitKind: String, Codable {
 }
 
 public struct Folder: Identifiable {
+    public var dependencies = [String]()
+    public var missingReferences = [String]()
+    public var uncheckedReferences = [String]()
+    public var externalReferences = [String]()
     public var id: String { path }
     public let path: String
     public var evidence = Set<Evidence>()
