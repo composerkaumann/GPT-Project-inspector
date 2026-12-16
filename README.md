@@ -63,7 +63,7 @@ Application Support coverage is directory-level for recognized desktop app locat
 
 The audit opens source SQLite files only as ordinary filesystem inputs. SQLite opens a **private temporary copy** of each database and its nonempty write-ahead log. The reader checks file identities, sizes and timestamps around capture, retries a changing pair once, and skips a detected rollback journal or unstable pair. SQLite may recover or create sidecars only in the temporary directory. This also preserves committed rows that exist only in the WAL. The filesystem is scanned over time, so different catalogs can reflect different instants.
 
-Temporary snapshot directories have mode 0700 and copied files use 0600. APFS cloning is used when available. Other local storage can require space for a full database and WAL. Copies are removed on normal completion, errors and orderly cancellation. Abrupt process or system termination can leave a **CPM-snapshot-** directory in the user's temporary directory. Such a directory may contain private database contents. The export contains only the allowlisted report fields.
+Temporary snapshot directories have mode 0700 and copied files use 0600. APFS cloning is used when available. Other local storage can require space for a full database and WAL. Copies are removed on normal completion, errors and orderly cancellation. Abrupt process or system termination can leave a **CPM-snapshot-** directory in the user's temporary directory. Such a directory may contain private database contents. The redacted JSON export contains only the allowlisted report fields.
 
 The app does not run Git commands, hooks, setup scripts, remote requests or database migrations. It avoids following user symlinks, file-provider directories under Library/CloudStorage and Library/Mobile Documents, dataless placeholders, and paths under /Volumes, /Network or /net. macOS privacy permissions still apply. Paths outside configured roots remain uninspected. An unavailable folder and an uninspected path have different statuses. Network mounts or unusual provider locations outside these standard prefixes depend on the filesystem presented by macOS.
 
@@ -75,7 +75,7 @@ The report includes a timestamp, per-report project/session/folder aliases, evid
 
 ## Future operations
 
-The inventory and report model are independent of the SwiftUI views. The release contains the audit path only. Backup, Verify, Relocate and Rollback require a separate operation layer.
+Project ZIP transfer covers selected working files. Full application-state backup, relocation and rollback remain future work.
 
 - **Backup** would use a user-selected private destination, a supported consistent snapshot mechanism, a manifest, hashes and a restoration test. Temporary audit snapshots are unsuitable as backups.
 - **Verify** would recheck source identity, volume, links, available space, SQLite consistency and backup contents. Stale or ambiguous project memberships would remain unresolved.
@@ -104,3 +104,13 @@ The preliminary migration check prioritizes missing roots and local references. 
 Projects and Folders show common executable locations for relevant tools on the scanning Mac, absolute dependency paths, and versions read from direct npm dependencies in the project's own node_modules. A tool path may be a launcher. Packages installed through workspaces, symlinks or other environments may appear unverified. No project tools are launched, and version constraints are not evaluated.
 
 For registered roots, selected folders and identified tool-based projects, the scanner examines up to 500 direct entries each in the root, bin and lib. It reads up to 4 KiB of Mach-O headers from non-hidden executable files and .dylib, .so and .node files. Single-architecture findings warrant review when moving between Intel and Apple silicon. Header checks do not verify binary integrity, OS support, nested app bundles or the destination Mac. Local findings stay out of JSON reports.
+
+## Project transfer
+
+In **Projects** or **Folders**, open **Export project ZIP** on one project root and choose **Save Project ZIP**. Save to a new local file outside the source tree. Copy the ZIP to the other Mac's local disk. **Import Project** works before an audit. Select the original ZIP and a parent directory. The app creates a new folder named after the ZIP with a -restored suffix. Open its Project directory. Repeat for each additional root.
+
+The uncompressed ZIP contains Project files and manifest.json with SHA-256 checksums, executable flags, a skipped-entry count and dependency declarations from the last audit. Refresh before exporting and avoid concurrent changes. Maximum size is 128 MiB including metadata, with up to 10,000 files. Empty directories, symlinks, external dependencies, common generated directories and selected sensitive files such as .env files, private keys and databases are omitted. Check the restored project before retiring the original.
+
+Optional GitHistory stores local objects, references and HEAD separately for ordinary checkouts. It excludes hooks, configuration and the index. It is not an active checkout. History may include deleted secrets, unreachable objects or incomplete data from shallow or shared repositories.
+
+ZIPs are unencrypted. Inspect sensitive content before sharing. The importer accepts only this app's original ZIP layout, validates paths, ZIP structure, CRCs and SHA-256 before publishing a new directory, and never overwrites an existing destination. Checksums detect damage but cannot authenticate the sender. Import only trusted archives. No packages are installed and no Codex or ChatGPT registrations are changed.

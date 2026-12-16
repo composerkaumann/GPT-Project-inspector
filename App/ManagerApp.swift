@@ -35,6 +35,7 @@ final class AuditModel: ObservableObject {
     @Published var running = false
     @Published var status = ""
     @Published var error: String?
+    @Published var transferResult: String?
     private var job: Task<Void, Never>?
 
     func scan() {
@@ -58,6 +59,53 @@ final class AuditModel: ObservableObject {
         panel.prompt = "Select Folder"
         if panel.runModal() == .OK, let url = panel.url {
             edit(url.standardizedFileURL); inventory = nil
+        }
+    }
+
+    func restoreProject() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.zip]
+        panel.message = String(localized: "Choose a project ZIP made by this app from a trusted source.")
+        guard panel.runModal() == .OK, let archive = panel.url else { return }
+        let target = NSOpenPanel()
+        target.canChooseFiles = false
+        target.canChooseDirectories = true
+        target.message = String(localized: "Choose a parent folder. A new folder will be created for the restored project.")
+        guard target.runModal() == .OK, let parent = target.url else { return }
+        let destination = parent.appendingPathComponent(archive.deletingPathExtension().lastPathComponent + "-restored")
+        transfer(String(localized: "Verifying and restoring project")) {
+            try ProjectArchive.restore(archive, to: destination)
+            return String(localized: "Restored to \(destination.path). Open the Project folder to review the files.")
+        }
+    }
+
+    func archiveProject(_ folder: Folder, history: Bool) {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.zip]
+        panel.nameFieldStringValue = URL(fileURLWithPath: folder.path).lastPathComponent + ".zip"
+        panel.message = String(localized: "Save outside the project. The ZIP is unencrypted and may contain private data.")
+        guard panel.runModal() == .OK, let destination = panel.url else { return }
+        transfer(String(localized: "Creating project ZIP")) {
+            let skipped = try ProjectArchive.export(folder, to: destination, history: history)
+            return String(localized: "Saved to \(destination.path). Skipped files or folders: \(skipped).")
+        }
+    }
+
+    private func transfer(_ title: String, operation: @escaping @Sendable () throws -> String) {
+        guard !running else { return }
+        running = true
+        status = title
+        job = Task.detached(priority: .userInitiated) {
+            let message: String
+            do { message = try operation() }
+            catch is CancellationError { message = String(localized: "Transfer cancelled.") }
+            catch { message = error.localizedDescription }
+            await MainActor.run {
+                self.transferResult = message
+                self.job = nil
+                self.status = ""
+                self.running = false
+            }
         }
     }
 
@@ -105,10 +153,16 @@ struct ManagerView: View {
             .toolbar {
                 Button { model.scan() } label: { Label(model.inventory == nil ? "Run Audit" : "Refresh Audit", systemImage: "arrow.clockwise") }
                     .disabled(model.running)
+                Button { model.restoreProject() } label: { Label("Import Project", systemImage: "square.and.arrow.down") }
+                    .disabled(model.running)
                 Button { model.export() } label: { Label("Export Report", systemImage: "square.and.arrow.up") }
                     .disabled(model.inventory == nil || model.running)
             }
         }
+        .environmentObject(model)
+        .alert("Project transfer", isPresented: Binding(get: { model.transferResult != nil }, set: { _ in model.transferResult = nil })) {
+            Button("OK") { model.transferResult = nil }
+        } message: { Text(model.transferResult ?? "") }
         .onChange(of: page) { _, _ in query = ""; selected = nil }
         .alert("Export could not finish", isPresented: Binding(get: { model.error != nil }, set: { _ in model.error = nil })) {
             Button("OK") { model.error = nil }
@@ -338,6 +392,7 @@ private struct FolderOverview: View {
             if !f.gitReference.isEmpty { field("Git directory pointer", [f.gitReference]) }
             if !f.gitCommon.isEmpty { field("Shared Git directory", [f.gitCommon]) }
             if f.presence == .directory && !f.evidence.contains(.system) {
+                ProjectExportControls(folder: f)
                 RootFiles(path: f.path)
             }
             if !f.sessions.isEmpty {
@@ -435,6 +490,31 @@ private struct EnvironmentFindings: View {
         }
         if !folder.installedModules.isEmpty {
             field(String(localized: "Local Node.js package versions"), folder.installedModules)
+        }
+    }
+}
+
+private struct ProjectExportControls: View {
+    let folder: Folder
+    @EnvironmentObject private var model: AuditModel
+    @State private var includeHistory = false
+
+    var body: some View {
+        DisclosureGroup("Export project ZIP") {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Exports this folder only, up to 128 MiB. External files, symlinks, common secrets and generated folders are skipped. Check for other secrets before sharing.")
+                if folder.git == .checkout {
+                    Toggle("Include Git history separately", isOn: $includeHistory)
+                    if includeHistory {
+                        Text("Git objects can contain deleted files and credentials. History is stored separately from the working files.")
+                            .foregroundStyle(.orange)
+                    }
+                }
+                Button("Save Project ZIP…") {
+                    model.archiveProject(folder, history: includeHistory && folder.git == .checkout)
+                }
+                .disabled(model.running)
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

@@ -352,4 +352,53 @@ import Testing
     try Data([0xca, 0xfe, 0xba, 0xbe, 255, 255, 255, 255]).write(to: binary)
     #expect(LocalFiles.binarySlices(binary).isEmpty)
 }
+
+@Test func projectArchiveRoundTrip() throws {
+    let fm = FileManager.default
+    let base = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: base) }
+    let source = base.appendingPathComponent("source")
+    let archive = base.appendingPathComponent("demo.zip")
+    let restored = base.appendingPathComponent("restored")
+    for name in ["Sources/Äpp.swift", ".env.local", ".git/HEAD", ".git/config", ".git/objects/ab/test", "node_modules/pkg/index.js"] {
+        let file = source.appendingPathComponent(name)
+        try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(name.utf8).write(to: file)
+    }
+    try fm.createSymbolicLink(at: source.appendingPathComponent("link"), withDestinationURL: base)
+    var folder = Folder(path: source.path)
+    folder.presence = .directory
+    folder.git = .checkout
+    folder.dependencies = ["example 1.0"]
+    _ = try ProjectArchive.export(folder, to: archive, history: false)
+    let verifier = Process()
+    verifier.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+    verifier.arguments = ["-tqq", archive.path]
+    try verifier.run()
+    verifier.waitUntilExit()
+    #expect(verifier.terminationStatus == 0)
+    try ProjectArchive.restore(archive, to: restored)
+    let payload = restored.appendingPathComponent("Project/Sources/Äpp.swift")
+    #expect(try Data(contentsOf: payload) == Data("Sources/Äpp.swift".utf8))
+    for name in ["Project/.env.local", "Project/link", "Project/node_modules", "Project/.git", "GitHistory"] {
+        #expect(!fm.fileExists(atPath: restored.appendingPathComponent(name).path))
+    }
+    #expect(throws: (any Error).self) { try ProjectArchive.restore(archive, to: restored) }
+    #expect(throws: (any Error).self) { try ProjectArchive.export(folder, to: archive, history: false) }
+    let withGit = base.appendingPathComponent("history.zip")
+    _ = try ProjectArchive.export(folder, to: withGit, history: true)
+    let other = base.appendingPathComponent("other")
+    try ProjectArchive.restore(withGit, to: other)
+    #expect(fm.fileExists(atPath: other.appendingPathComponent("GitHistory/HEAD").path))
+    #expect(!fm.fileExists(atPath: other.appendingPathComponent("GitHistory/config").path))
+    var bytes = try Data(contentsOf: archive)
+    bytes[35] ^= 1
+    try bytes.write(to: archive)
+    let rejected = base.appendingPathComponent("rejected")
+    #expect(throws: (any Error).self) { try ProjectArchive.restore(archive, to: rejected) }
+    #expect(!fm.fileExists(atPath: rejected.path))
+    for path in ["Project/../escape", "/absolute", "Project/.git/config", "Project//file"] {
+        #expect(!ProjectArchive.validPath(path))
+    }
+}
 #endif
