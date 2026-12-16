@@ -1,10 +1,10 @@
 # ChatGPT Project Manager
 
-A local, English-language inventory for Apple Silicon Macs. It relates project registrations, session working directories, projectless outputs and Git checkouts. The scanner starts when you select **Run Audit**. You can inspect the evidence on screen and export a redacted JSON report.
+A local, English-language inventory for Apple silicon and Intel Macs. It relates project registrations, session working directories, projectless outputs and Git checkouts. The scanner starts when you select **Run Audit**. You can inspect the evidence on screen and export a redacted JSON report.
 
 ## Build and run
 
-The deployment target is macOS 14.0. Use full Xcode with Swift 5.9 or later on an arm64 Mac. There are no third-party dependencies, accounts, API keys or setup scripts. The application uses SwiftUI, AppKit, Foundation, Darwin and the system SQLite library.
+The deployment target is macOS 15.0. Use full Xcode with Swift 5.9 or later on an Apple silicon or Intel Mac. There are no third-party dependencies, accounts, API keys or setup scripts. The application uses SwiftUI, AppKit, Foundation, Darwin and the system SQLite library.
 
 1. Place this source folder in a development directory outside your ChatGPT and Codex data.
 2. Open **ChatGPTProjectManager.xcodeproj** and choose the **ChatGPTProjectManager** scheme and **My Mac**.
@@ -16,11 +16,11 @@ For a command-line build, run these commands from the source folder.
 
 ~~~~sh
 xcodebuild -project ChatGPTProjectManager.xcodeproj -scheme ChatGPTProjectManager \
-  -configuration Release -destination 'platform=macOS,arch=arm64' \
+  -configuration Release -destination 'generic/platform=macOS' \
   -derivedDataPath build build
 
 xcodebuild -project ChatGPTProjectManager.xcodeproj -scheme ChatGPTProjectManager \
-  -destination 'platform=macOS,arch=arm64' -derivedDataPath build test
+  -destination 'platform=macOS' -derivedDataPath build test
 ~~~~
 
 The app is at **build/Build/Products/Release/ChatGPT Project Manager.app**. The default local signature is ad hoc. Build from source on another Mac for a local development copy. Distribution with Developer ID and notarization requires a separate signing workflow.
@@ -49,7 +49,7 @@ swift run project-audit --folder "$HOME/Developer"
 
 ### Discovery and scope
 
-The suggested roots use the current user's home, Documents and Application Support directories. An absolute **CODEX_HOME** in the process environment takes precedence over the home default. Finder-launched apps can have a different environment from a shell. All three roots can be replaced in **Scan locations**. Additional roots can be added for projects elsewhere. The app checks Git markers in their direct children and resolves recorded paths within the selected roots.
+The suggested roots use the current user's home, Documents and Application Support directories. An absolute **CODEX_HOME** in the process environment takes precedence over the home default. Finder-launched apps can have a different environment from a shell. All three roots can be replaced in **Scan locations**. Additional roots can be added for projects elsewhere. Under each additional root the app scans up to 50,000 entries breadth-first for Git, Xcode, Swift, Node.js, Python, Rust and Docker markers. Hidden folders, common build and dependency directories and symlinks are skipped. Results appear in Folders. A marker alone does not establish a Codex or ChatGPT association.
 
 The scanner lists candidate databases directly in the selected Codex root and its **sqlite** subdirectory. It inspects schemas before querying recognized columns. Local-host catalog rows, project records, project-root rows, thread records and history-projection IDs contribute evidence. Live and development catalogs may both contain history. The inventory represents their union. A stored log location may refer to an unavailable file. A **Session header** indicates that a log header was actually read.
 

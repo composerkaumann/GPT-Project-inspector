@@ -236,3 +236,33 @@ final class InventoryTests: XCTestCase {
 
 }
 
+
+#if canImport(Testing)
+import Testing
+
+@Test func nestedProjectDiscovery() throws {
+    let fm = FileManager.default
+    let base = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: base) }
+    let root = base.appendingPathComponent("Developer")
+    let project = root.appendingPathComponent("team/app")
+    var config = Roots(codex: base.appendingPathComponent("state"), documents: base.appendingPathComponent("docs"),
+                       support: base.appendingPathComponent("support"), additional: [root])
+    config.measure = false
+    for folder in [config.codex, config.documents, config.support, project.appendingPathComponent("App.xcodeproj")] {
+        try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+    for file in ["Package.swift", "Dockerfile", "node_modules/lib/package.json", ".hidden/Cargo.toml"] {
+        let url = project.appendingPathComponent(file)
+        try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: url)
+    }
+    try fm.createSymbolicLink(at: root.appendingPathComponent("alias"), withDestinationURL: project)
+    let inventory = Auditor.scan(config)
+    let row = try #require(inventory.folders[project.path])
+    #expect(row.evidence == [.swiftPackage, .docker, .xcode])
+    #expect(row.projects.isEmpty)
+    #expect(row.sessions.isEmpty)
+    #expect(inventory.folders.keys.filter { $0.hasPrefix(root.path + "/") } == [project.path])
+}
+#endif

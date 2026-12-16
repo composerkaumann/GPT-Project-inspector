@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "ChatGPTProjectManager",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS("15.0")],
     products: [
         .library(name: "InventoryCore", targets: ["InventoryCore"]),
         .executable(name: "project-audit", targets: ["AuditCLI"])

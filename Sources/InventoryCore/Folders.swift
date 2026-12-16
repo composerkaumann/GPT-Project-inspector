@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 extension Discovery {
@@ -39,10 +40,50 @@ extension Discovery {
         for root in roots.additional {
             result.record(root.path, .extra)
             guard LocalFiles.directory(root) else { continue }
-            let entries = children(root)
-            if entries.count > 2000 { result.notice("Additional root discovery limited to 2,000 direct entries.", root.path) }
-            for entry in entries.prefix(2000) where !entry.lastPathComponent.hasPrefix(".") && LocalFiles.directory(entry) {
-                if LocalFiles.statAt(entry.appendingPathComponent(".git").path) != nil { result.record(entry.path, .marker) }
+            discoverProjects(in: root)
+        }
+    }
+
+    private func discoverProjects(in root: URL) {
+        let markers: [String: Evidence] = [
+            "Package.swift": .swiftPackage, "package.json": .node, "Cargo.toml": .rust,
+            "pyproject.toml": .python, "requirements.txt": .python, "setup.py": .python,
+            "Dockerfile": .docker, "compose.yaml": .docker, "compose.yml": .docker,
+            "docker-compose.yaml": .docker, "docker-compose.yml": .docker
+        ]
+        let excluded: Set<String> = ["node_modules", "Pods", "DerivedData", "venv",
+                                     "__pycache__", "target", "build", "dist", "Carthage"]
+        var queue = [root]
+        var index = 0
+        var remaining = 50_000
+        // Scan sibling folders before descending into large subtrees.
+        while index < queue.count {
+            if cancelled() { return }
+            let folder = queue[index]
+            index += 1
+            for entry in children(folder) {
+                if cancelled() { return }
+                guard remaining > 0 else {
+                    result.notice("Project discovery limited to 50,000 entries.", root.path)
+                    return
+                }
+                remaining -= 1
+                let name = entry.lastPathComponent
+                if name == ".git" {
+                    result.record(folder.path, .marker)
+                    continue
+                }
+                guard !name.hasPrefix("."), !excluded.contains(name),
+                      LocalFiles.safe(entry), let info = LocalFiles.statAt(entry.path) else { continue }
+                if info.st_mode & S_IFMT == S_IFREG, let marker = markers[name] {
+                    result.record(folder.path, marker)
+                } else if info.st_mode & S_IFMT == S_IFDIR {
+                    switch entry.pathExtension {
+                    case "xcodeproj", "xcworkspace": result.record(folder.path, .xcode)
+                    case "app", "framework", "bundle", "xcarchive": continue
+                    default: queue.append(entry)
+                    }
+                }
             }
         }
     }
