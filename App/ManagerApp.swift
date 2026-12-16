@@ -12,6 +12,7 @@ struct ManagerApp: App {
 }
 
 enum Page: String, CaseIterable, Identifiable {
+    case duplicates = "Duplicates"
     case conversations = "Conversations"
     case migration = "Migration Assistant"
     case overview = "Overview", projects = "Projects", sessions = "Sessions", folders = "Folders"
@@ -19,6 +20,7 @@ enum Page: String, CaseIterable, Identifiable {
     var id: Self { self }
     var icon: String {
         switch self {
+        case .duplicates: return "doc.on.doc"
         case .conversations: return "bubble.left.and.bubble.right"
         case .migration: return "externaldrive"
         case .overview: return "square.grid.2x2"
@@ -37,7 +39,10 @@ final class AuditModel: ObservableObject {
     @Published var chats = [ArchivedChat]()
     @Published var activeChat: UUID?
     @Published var roots = Roots.current
-    @Published var inventory: Inventory?
+    @Published var duplicateReport: DuplicateReport?
+    @Published var inventory: Inventory? {
+        didSet { duplicateReport = nil }
+    }
     @Published var running = false
     @Published var status = ""
     @Published var error: String?
@@ -57,6 +62,23 @@ final class AuditModel: ObservableObject {
             }
         }
     }
+    func analyzeDuplicates(_ paths: [String]) {
+        guard !running else { return }
+        duplicateReport = nil
+        running = true
+        status = String(localized: "Comparing files with SHA-256")
+        job = Task.detached(priority: .utility) {
+            let report = try? DuplicateReport.analyze(paths)
+            let cancelled = Task.isCancelled
+            await MainActor.run {
+                if !cancelled { self.duplicateReport = report }
+                self.running = false
+                self.status = ""
+                self.job = nil
+            }
+        }
+    }
+
     func cancel() { job?.cancel() }
 
     func pick(_ edit: (URL) -> Void) {
@@ -162,7 +184,7 @@ struct ManagerView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $page) {
-                Section("Inventory") { ForEach([Page.overview,.projects,.sessions,.conversations,.folders,.unmatched]) { item in nav(item) } }
+                Section("Inventory") { ForEach([Page.overview,.projects,.sessions,.conversations,.folders,.unmatched,.duplicates]) { item in nav(item) } }
                 Section("Transfer") { nav(.migration) }
                 Section("Audit") { ForEach([Page.diagnostics,.locations]) { item in nav(item) } }
             }
@@ -217,6 +239,7 @@ struct ManagerView: View {
         } else {
             switch page ?? .overview {
             case .overview: overview
+            case .duplicates: DuplicateBrowser().id(audit.date)
             case .diagnostics: diagnostics
             default: inventoryList
             }
@@ -578,16 +601,8 @@ private struct MigrationAssistant: View {
     @State private var manifest: MigrationBundle.Manifest?
     @State private var loading = false
 
-    private var candidates: [Folder] {
-        let markers: Set<Evidence> = [.marker, .xcode, .swiftPackage, .node, .rust, .python, .docker, .managed, .task, .collection, .extra]
-        return (model.inventory?.folders.values.filter {
-            $0.presence == .directory && !$0.evidence.contains(.system) &&
-            (!$0.projects.isEmpty || !$0.evidence.isDisjoint(with: markers))
-        } ?? []).sorted { $0.path < $1.path }
-    }
-
     var body: some View {
-        let rows = candidates
+        let rows = model.projectCandidates
         let chosen = rows.filter { selected.contains($0.path) }
         let available = Set(chosen.flatMap { folder in
             folder.externalReferences.filter { !folder.uncheckedReferences.contains($0) && !folder.missingReferences.contains($0) }
@@ -775,5 +790,108 @@ private struct ChatDetail: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }.padding().frame(minWidth: 320, maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private extension AuditModel {
+    var projectCandidates: [Folder] {
+        let markers: Set<Evidence> = [.marker, .xcode, .swiftPackage, .node, .rust, .python, .docker, .managed, .task, .collection, .extra]
+        return (inventory?.folders.values.filter {
+            $0.presence == .directory && !$0.evidence.contains(.system) &&
+            (!$0.projects.isEmpty || !$0.evidence.isDisjoint(with: markers))
+        } ?? []).sorted { $0.path < $1.path }
+    }
+
+}
+
+private struct DuplicateBrowser: View {
+    @EnvironmentObject private var model: AuditModel
+    @State private var selected = Set<String>()
+
+    var body: some View {
+        let rows = model.projectCandidates
+        let paths = selected.sorted()
+        let overlap = paths.count <= 20 && paths.contains { root in paths.contains { $0 != root && LocalFiles.within($0, root) } }
+        HSplitView {
+            VStack(alignment: .leading) {
+                Text("Select up to 20 folders").font(.headline)
+                List(rows, selection: $selected) { folder in
+                    Text(verbatim: folder.path).lineLimit(2).truncationMode(.middle).tag(folder.path)
+                }
+                .disabled(model.running)
+                if overlap { Text("Choose either a parent or its nested project.") }
+                Button("Analyze Selection") { model.analyzeDuplicates(paths) }
+                    .disabled(selected.isEmpty || selected.count > 20 || overlap || model.running)
+            }.padding().frame(minWidth: 240, idealWidth: 300, maxWidth: 420)
+            if let report = model.duplicateReport {
+                DuplicateResults(report: report)
+            } else {
+                ContentUnavailableView {
+                    Label("Compare project files", systemImage: "doc.on.doc")
+                } description: {
+                    Text("Command-click folders to compare them, or select one to find repeated files. This reads file contents without changing them.")
+                }
+            }
+        }
+    }
+}
+
+private struct DuplicateResults: View {
+    let report: DuplicateReport
+
+    var body: some View {
+        List {
+            Section("Repeated file data") {
+                Text(report.redundantBytes, format: .byteCount(style: .file)).font(.title.bold())
+                Text("Logical size of extra copies. Hard links count once. Shared storage can reduce actual savings.")
+                Text("Comparison covers up to 50,000 entries. Git, common secrets and generated folders are excluded.")
+            }
+            Section("Last observed file changes") {
+                ForEach(report.projects) { project in
+                    VStack(alignment: .leading) {
+                        Text(verbatim: project.id).textSelection(.enabled)
+                        Text("Files checked: \(project.files.count) · Excluded entries: \(project.skipped)")
+                        if let date = project.latest { Text(date, format: .dateTime.year().month().day()) }
+                        if project.incomplete {
+                            Label("Incomplete scan. Project comparison skipped.", systemImage: "exclamationmark.triangle")
+                        } else if project.inactive {
+                            Label("No observed changes in 180 days", systemImage: "clock")
+                        }
+                    }
+                }
+            }
+            Section("Project comparisons") {
+                if report.comparisons.isEmpty { Text("No comparable matches. Select exactly two complete, nonempty folders to see all differences.") }
+                ForEach(report.comparisons) { pair in
+                    DisclosureGroup {
+                        HStack(alignment: .top) {
+                            field(String(localized: "Only in first"), pair.leftOnly)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            field(String(localized: "Only in second"), pair.rightOnly)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        if !pair.changed.isEmpty { field(String(localized: "Different contents"), pair.changed) }
+                    } label: {
+                        VStack(alignment: .leading) {
+                            if pair.identical { Text("Identical checked files").bold() }
+                            else if pair.possibleVersion { Text("Possible versions").bold() }
+                            else { Text("Different projects").bold() }
+                            Text(verbatim: pair.left)
+                            Text(verbatim: pair.right)
+                        }.textSelection(.enabled)
+                    }
+                }
+            }
+            Section("Duplicate files") {
+                if report.duplicates.isEmpty { Text("No repeated nonempty files found.") }
+                ForEach(report.duplicates) { group in
+                    DisclosureGroup {
+                        ForEach(group.paths, id: \.self) { path in Text(verbatim: path).textSelection(.enabled) }
+                    } label: {
+                        Text("\(group.paths.count) copies · \(group.redundantBytes, format: .byteCount(style: .file)) extra")
+                    }
+                }
+            }
+        }.frame(minWidth: 320)
     }
 }

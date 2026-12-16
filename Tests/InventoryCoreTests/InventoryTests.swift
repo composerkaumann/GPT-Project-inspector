@@ -511,4 +511,51 @@ import Testing
     try Data(text.replacingOccurrences(of: "abc", with: "other").utf8).write(to: url)
     #expect(throws: (any Error).self) { try ArchivedChat.codex(url, session: session, inventory: audit, home: home) }
 }
+
+@Test func duplicateProjectsAndRevisions() throws {
+    let fm = FileManager.default
+    let base = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: base) }
+    let roots = ["a", "b", "c"].map { base.appendingPathComponent($0) }
+    let old = Date(timeIntervalSinceNow: -200 * 86400)
+    for (index, root) in roots.enumerated() {
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        for (name, contents) in [("shared", "abc"), ("main", index == 2 ? "two" : "one"), (".env", UUID().uuidString)] {
+            let url = root.appendingPathComponent(name)
+            try Data(contents.utf8).write(to: url)
+            if index == 0 && name != ".env" {
+                try fm.setAttributes([.modificationDate: old], ofItemAtPath: url.path)
+            }
+        }
+    }
+    try Data("new".utf8).write(to: roots[2].appendingPathComponent("extra"))
+    let report = try DuplicateReport.analyze(roots.map(\.path))
+    #expect(report.projects.map { $0.files.keys.sorted() } == [["main","shared"],["main","shared"],["extra","main","shared"]])
+    #expect(report.projects.filter(\.inactive).map(\.id) == [roots[0].path])
+    #expect(report.comparisons.filter(\.identical).count == 1)
+    #expect(report.comparisons.filter(\.possibleVersion).count == 2)
+    #expect(report.comparisons.last?.changed == ["main"])
+    #expect(report.comparisons.last?.rightOnly == ["extra"])
+    #expect(report.redundantBytes == 9)
+    #expect(report.duplicates.count == 2)
+    try fm.createSymbolicLink(at: roots[1].appendingPathComponent("alias"), withDestinationURL: roots[0])
+    let partial = try DuplicateReport.analyze([roots[0].path, roots[1].path])
+    #expect(partial.projects.last?.incomplete == true)
+    #expect(partial.comparisons.isEmpty)
+}
+
+@Test func duplicateHardLinksAndEmptyFiles() throws {
+    let fm = FileManager.default
+    let base = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: base) }
+    try fm.createDirectory(at: base, withIntermediateDirectories: true)
+    let file = base.appendingPathComponent("original")
+    try Data("payload".utf8).write(to: file)
+    try fm.linkItem(at: file, to: base.appendingPathComponent("link"))
+    for name in ["empty1", "empty2"] { try Data().write(to: base.appendingPathComponent(name)) }
+    let report = try DuplicateReport.analyze([base.path])
+    #expect(report.duplicates.isEmpty)
+    #expect(report.redundantBytes == 0)
+    #expect(report.projects.first?.files.count == 4)
+}
 #endif

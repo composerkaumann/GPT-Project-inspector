@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Darwin
 
@@ -172,5 +173,144 @@ extension LocalFiles {
         let count = Int(word(4))
         guard count > 0, count <= (data.count - 8) / stride else { return [] }
         return Set((0..<count).map { cpu(word(8 + $0 * stride)) })
+    }
+}
+
+struct DuplicateReport {
+    struct Snapshot: Identifiable {
+        let id: String
+        var files = [String: SHA256.Digest]()
+        var latest: Date?
+        var incomplete = false
+        var skipped = 0
+
+        var inactive: Bool {
+            guard !incomplete, let latest else { return false }
+            return latest.timeIntervalSinceNow < -180 * 86400
+        }
+    }
+
+    struct Comparison: Identifiable {
+        let id = UUID()
+        let left: String
+        let right: String
+        let changed: [String]
+        let leftOnly: [String]
+        let rightOnly: [String]
+        let identical: Bool
+        let possibleVersion: Bool
+    }
+
+    struct Copies: Identifiable {
+        let id: SHA256.Digest
+        let paths: [String]
+        let redundantBytes: Int64
+    }
+
+    var projects = [Snapshot]()
+    var comparisons = [Comparison]()
+    var duplicates = [Copies]()
+    var redundantBytes: Int64 { duplicates.reduce(0) { $0 + $1.redundantBytes } }
+
+    private struct Identity: Hashable {
+        let device: dev_t
+        let inode: ino_t
+    }
+
+    static func analyze(_ roots: [String]) throws -> DuplicateReport {
+        var report = DuplicateReport()
+        var remaining = 50_000
+        var identities = Set<Identity>()
+        var groups = [SHA256.Digest: [(String, Int64)]]()
+        let paths = Set(roots).sorted()
+        guard paths.count <= 20 else { throw ScanIssue.oversized }
+        for root in paths {
+            var snapshot = Snapshot(id: root)
+            var pending = [(URL(fileURLWithPath: root, isDirectory: true), "")]
+            while let (directory, prefix) = pending.popLast() {
+                try Task.checkCancellation()
+                guard remaining > 0, let entries = try? LocalFiles.children(directory) else {
+                    snapshot.incomplete = true
+                    continue
+                }
+                for file in entries {
+                    try Task.checkCancellation()
+                    guard remaining > 0 else { snapshot.incomplete = true; break }
+                    remaining -= 1
+                    guard ProjectArchive.eligible(file), !["build", "dist", "target", "Pods", ".swiftpm"].contains(file.lastPathComponent)
+                    else { snapshot.skipped += 1; continue }
+                    guard let info = LocalFiles.statAt(file.path), LocalFiles.safe(file) else {
+                        snapshot.incomplete = true
+                        continue
+                    }
+                    let relative = prefix + file.lastPathComponent
+                    if info.st_mode & S_IFMT == S_IFDIR {
+                        pending.append((file, relative + "/"))
+                        continue
+                    }
+                    guard info.st_mode & S_IFMT == S_IFREG else { snapshot.incomplete = true; continue }
+                    let hash: SHA256.Digest
+                    do { hash = try fingerprint(file, expected: info) }
+                    catch is CancellationError { throw CancellationError() }
+                    catch { snapshot.incomplete = true; continue }
+                    snapshot.files[relative] = hash
+                    let date = Date(timeIntervalSince1970: TimeInterval(info.st_mtimespec.tv_sec))
+                    snapshot.latest = max(date, snapshot.latest ?? date)
+                    // Nested roots and hard links can expose the same physical file repeatedly.
+                    if info.st_size > 0, identities.insert(Identity(device: info.st_dev, inode: info.st_ino)).inserted {
+                        groups[hash, default: []].append((file.path, info.st_size))
+                    }
+                }
+            }
+            report.projects.append(snapshot)
+        }
+        for (hash, files) in groups where files.count > 1 {
+            report.duplicates.append(Copies(id: hash, paths: files.map(\.0).sorted(),
+                                            redundantBytes: files[0].1 * Int64(files.count - 1)))
+        }
+        report.duplicates.sort { $0.redundantBytes > $1.redundantBytes }
+        for (index, a) in report.projects.enumerated() where !a.incomplete && !a.files.isEmpty {
+            for b in report.projects.dropFirst(index + 1) where !b.incomplete && !b.files.isEmpty {
+                try Task.checkCancellation()
+                guard !LocalFiles.within(a.id, b.id), !LocalFiles.within(b.id, a.id) else { continue }
+                let common = Set(a.files.keys).intersection(b.files.keys)
+                let changed = common.filter { a.files[$0] != b.files[$0] }
+                let total = a.files.count + b.files.count - common.count
+                let same = common.count - changed.count
+                let identical = same == total
+                let related = !identical && same > 0 && common.count * 2 >= total
+                guard identical || related || paths.count == 2 else { continue }
+                report.comparisons.append(Comparison(left: a.id, right: b.id, changed: changed.sorted(),
+                    leftOnly: Set(a.files.keys).subtracting(common).sorted(),
+                    rightOnly: Set(b.files.keys).subtracting(common).sorted(),
+                    identical: identical, possibleVersion: related))
+            }
+        }
+        return report
+    }
+
+    private static func fingerprint(_ file: URL, expected: stat) throws -> SHA256.Digest {
+        let fd = open(file.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else { throw ScanIssue.unreadable }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        func unchanged() -> Bool {
+            var current = stat()
+            return fstat(fd, &current) == 0 && current.st_mode & S_IFMT == S_IFREG &&
+                current.st_dev == expected.st_dev && current.st_ino == expected.st_ino &&
+                current.st_size == expected.st_size && current.st_mtimespec.tv_sec == expected.st_mtimespec.tv_sec &&
+                current.st_mtimespec.tv_nsec == expected.st_mtimespec.tv_nsec
+        }
+        guard unchanged() else { throw ScanIssue.changing }
+        var hash = SHA256()
+        var count: Int64 = 0
+        while let data = try handle.read(upToCount: 1_048_576), !data.isEmpty {
+            try Task.checkCancellation()
+            count += Int64(data.count)
+            guard count <= expected.st_size else { throw ScanIssue.changing }
+            hash.update(data: data)
+        }
+        guard unchanged(), count == expected.st_size else { throw ScanIssue.changing }
+        return hash.finalize()
     }
 }

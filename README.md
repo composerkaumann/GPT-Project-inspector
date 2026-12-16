@@ -128,3 +128,11 @@ The standard audit still reads only session headers. To read messages, select **
 In **Conversations**, import an extracted ChatGPT conversations JSON array up to 128 MiB per file. The reader follows current_node through the mapping to display the active branch. Alternate replies, hidden messages, non-text parts and unsupported records are omitted. Search matches titles and message text in loaded conversations. Folder links come from explicit Codex project assignments or manual selections. Loaded text and links are held in memory. Clear them before sharing your screen or leaving the app.
 
 **Export Markdown** writes a new plain-text file with the conversation and linked paths. In **Migration Assistant**, explicitly select any loaded chats to include as Project/Conversations Markdown files. These files are unencrypted and may contain sensitive material. The destination receives readable copies without changes to ChatGPT or Codex databases. Original JSON logs or exported files already inside a selected project tree may also be copied as ordinary project files. Review source folders before transfer.
+
+## Duplicate analysis
+
+After an audit, open **Duplicates**. Command-click up to 20 non-overlapping folders and select **Analyze Selection**. One folder is enough to find repeated files. Two complete, nonempty folders show all differences. For larger selections, possible versions must share at least half the combined relative paths and have at least one matching file at a common path. This heuristic cannot establish project ancestry.
+
+The comparison reads regular files in chunks with SHA-256 and checks relative paths and content. It ignores timestamps, permissions, empty directories, ZIP exclusions and common build folders. An incomplete scan (including skipped links, access failures or the shared 50,000-entry limit) cannot establish project equality. Last modification dates cover checked files only. A 180-day inactivity flag does not prove abandonment.
+
+Repeated bytes count extra nonempty file copies once per filesystem identity across the selection. Hard links are deduplicated. APFS clones, compression and sparse files can reduce actual storage savings. No files are modified or deleted.
