@@ -721,4 +721,60 @@ import CryptoKit
     #expect(inventory.metrics(for: project).bytes == 150)
     #expect(inventory.metrics(for: Project(id: "unknown")).bytes == nil)
 }
+
+@Test func independentAppStorageAndCleanupProtection() throws {
+    let fm = FileManager.default
+    let home = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: home) }
+    let library = home.appendingPathComponent("Library")
+    var roots = Roots(codex: home.appendingPathComponent(".codex"), documents: home.appendingPathComponent("docs"),
+                      support: library.appendingPathComponent("Application Support"))
+    roots.appLibrary = library
+    let old = Date(timeIntervalSinceNow: -45 * 86400)
+    for (path, bytes) in [(".codex/sessions/active.jsonl", 11), (".codex/worktrees/project/build.log", 13),
+                          ("Library/Application Support/Codex Migration Backups/old", 7),
+                          ("Library/Caches/com.openai.chat/Cache.db", 21),
+                          ("Library/Caches/com.openai.chat/item.cache", 31),
+                          ("Library/Caches/Codex/Default/Cache/Cache_Data/blob", 51),
+                          ("Library/Logs/com.openai.codex/2025/01/old.log", 20),
+                          ("Library/Caches/com.openai.atlas/item.cache", 999)] {
+        let file = home.appendingPathComponent(path)
+        try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(repeating: 0, count: bytes).write(to: file)
+        try fm.setAttributes([.modificationDate: old], ofItemAtPath: file.path)
+    }
+    let cache = library.appendingPathComponent("Caches/com.openai.chat")
+    try fm.linkItem(at: cache.appendingPathComponent("Cache.db"), to: cache.appendingPathComponent("second.db"))
+    try fm.createSymbolicLink(at: cache.appendingPathComponent("link.cache"), withDestinationURL: home)
+    try Data("new".utf8).write(to: cache.appendingPathComponent("new.tmp"))
+    let report = AppStorageReport.scan(roots, cancelled: { false })
+    #expect(!report.partial)
+    #expect(report.sample(at: Date()).bytes(.chat) == 55)
+    #expect(report.sample(at: Date()).bytes(.codex) == 102)
+    #expect(report.buckets["Codex.cache"]?.oldCache.values.reduce(0, +) == 51)
+    #expect(report.candidates.map(\.bytes) == [31, 20])
+    let first = try #require(report.candidates.first)
+    try first.validate()
+    try Data("updated".utf8).write(to: URL(fileURLWithPath: first.id))
+    #expect(throws: (any Error).self) { try first.validate() }
+    roots.measure = false
+    #expect(Auditor.scan(roots).appStorage == nil)
+}
+
+@Test func storageHistoryIsBoundedAndScopeSpecific() throws {
+    let name = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    var report = AppStorageReport()
+    for index in 0...31 {
+        _ = report.history(at: Date(timeIntervalSince1970: Double(index)), defaults: defaults)
+    }
+    let date = Date(timeIntervalSince1970: 31)
+    #expect(report.history(at: date, defaults: defaults).count == 30)
+    report.skipped.insert("/private/fixture")
+    report.partial = true
+    #expect(report.history(at: date, defaults: defaults).count == 1)
+    report.interrupted = true
+    #expect(report.history(at: date, defaults: defaults).isEmpty)
+}
 #endif

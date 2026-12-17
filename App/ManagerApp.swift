@@ -12,6 +12,7 @@ struct ManagerApp: App {
 }
 
 enum Page: String, CaseIterable, Identifiable {
+    case appStorage = "ChatGPT & Codex"
     case disk = "Disk Usage", backups = "Backups"
     case duplicates = "Duplicates"
     case conversations = "Conversations"
@@ -21,6 +22,7 @@ enum Page: String, CaseIterable, Identifiable {
     var id: Self { self }
     var title: String {
         switch self {
+        case .appStorage: String(localized: "ChatGPT & Codex Storage")
         case .disk: String(localized: "Disk Usage")
         case .backups: String(localized: "Backups")
         case .duplicates: String(localized: "Duplicates")
@@ -37,6 +39,7 @@ enum Page: String, CaseIterable, Identifiable {
     }
     var icon: String {
         switch self {
+        case .appStorage: return "externaldrive.badge.checkmark"
         case .disk: return "internaldrive"
         case .backups: return "clock.arrow.circlepath"
         case .duplicates: return "doc.on.doc"
@@ -58,6 +61,7 @@ final class AuditModel: ObservableObject {
     @Published var chats = [ArchivedChat]()
     @Published var activeChat: UUID?
     @Published var roots = Roots.current
+    @Published var storageHistory = [AppStorageReport.Sample]()
     @Published var backupFolder: URL?
     @Published var backupRoots = Set<String>()
     @Published var backupHours = 0
@@ -86,6 +90,7 @@ final class AuditModel: ObservableObject {
                 Task { @MainActor in if self.running { self.status = localizedAuditMessage(message) } }
             }
             await MainActor.run {
+                self.storageHistory = value.appStorage?.history(at: value.date) ?? []
                 self.inventory = value; self.running = false; self.status = ""; self.job = nil
             }
         }
@@ -111,6 +116,15 @@ final class AuditModel: ObservableObject {
                 }
             }
         }
+    }
+
+    func trashStorageFile(_ file: AppStorageReport.Candidate) {
+        guard !running, inventory?.appStorage?.candidates.contains(where: { $0.id == file.id }) == true else { return }
+        do {
+            try file.validate()
+            try FileManager.default.trashItem(at: URL(fileURLWithPath: file.id), resultingItemURL: nil)
+            scan()
+        } catch { self.error = error.localizedDescription }
     }
 
     func trashArtifact(_ item: DiskUsage.Artifact) {
@@ -304,7 +318,7 @@ struct ManagerView: View {
             List(selection: $page) {
                 Section("Inventory") { ForEach([Page.overview,.projects,.sessions,.conversations,.folders,.unmatched,.duplicates]) { item in nav(item) } }
                 Section("Transfer") { nav(.migration); nav(.backups) }
-                Section("Audit") { ForEach([Page.disk,.diagnostics,.locations]) { item in nav(item) } }
+                Section("Audit") { ForEach([Page.appStorage,.disk,.diagnostics,.locations]) { item in nav(item) } }
             }
             .navigationSplitViewColumnWidth(min: 166, ideal: 194)
             .safeAreaInset(edge: .bottom, alignment: .leading) {
@@ -374,6 +388,7 @@ struct ManagerView: View {
         } else {
             switch page ?? .overview {
             case .overview: overview
+            case .appStorage: AppStorageView(audit: audit).id(audit.date)
             case .disk: DiskBrowser(audit: audit, filter: diskFilter).id(audit.date)
             case .duplicates: DuplicateBrowser().id(audit.date)
             case .diagnostics: diagnostics
@@ -391,6 +406,13 @@ struct ManagerView: View {
                     stat(String(localized: "Projects"), audit.projects.count, .projects)
                     stat(String(localized: "Sessions"), audit.sessions.count, .sessions)
                     stat(String(localized: "Folders"), audit.folders.count, .folders)
+                }
+                Button { page = .appStorage } label: {
+                    Label("ChatGPT & Codex Storage", systemImage: Page.appStorage.icon)
+                    if let report = audit.appStorage {
+                        Text(report.sample(at: audit.date).bytes(nil), format: .byteCount(style: .file))
+                        if report.partial { Text("Partial") }
+                    }
                 }
                 DashboardStorage(audit: audit) { path in
                     diskFilter = path
@@ -1571,3 +1593,125 @@ private func localizedAuditMessage(_ message: String) -> String {
     }.padding(24).frame(width: 650)
 }
 #endif
+
+private struct AppStorageView: View {
+    let audit: Inventory
+    @EnvironmentObject private var model: AuditModel
+    @State private var product: AppStorageReport.Product?
+    @State private var pending: AppStorageReport.Candidate?
+
+    var body: some View {
+        if let report = audit.appStorage {
+            let buckets = report.buckets.values.filter { product == nil || $0.product == product }
+                .sorted { $0.bytes > $1.bytes }
+            let files = report.candidates.filter { product == nil || $0.product == product }
+            let total = report.sample(at: audit.date).bytes(product)
+            let oldCache = buckets.flatMap { $0.oldCache }.sorted { $0.value > $1.value }
+            let previous = model.storageHistory.first { $0.id < audit.date }
+            List {
+                Section {
+                    Picker("Application", selection: $product) {
+                        Text("Both apps").tag(nil as AppStorageReport.Product?)
+                        ForEach(AppStorageReport.Product.allCases, id: \.self) { app in
+                            Text(verbatim: app.rawValue).tag(Optional(app))
+                        }
+                    }.pickerStyle(.segmented)
+                    HStack {
+                        Text(total, format: .byteCount(style: .file)).font(.largeTitle.bold())
+                        if let previous { StorageDelta(bytes: total - previous.bytes(product)) }
+                    }
+                    Text("Local files only. Logical sizes can differ from recoverable disk space.")
+                    if report.partial {
+                        ForEach(report.skipped.sorted(), id: \.self) { path in
+                            Text(verbatim: path).font(.caption).textSelection(.enabled)
+                        }
+                        if report.comparable {
+                            Label("Incomplete scan. Some locations or entries could not be measured.", systemImage: "exclamationmark.triangle")
+                                .foregroundStyle(.orange)
+                        } else {
+                            Label("Incomplete scan. This result is excluded from history.", systemImage: "exclamationmark.triangle")
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                }
+                Section("Storage by category") {
+                    if buckets.isEmpty { Text("No matching data found in the checked locations.") }
+                    ForEach(buckets) { bucket in
+                        DisclosureGroup {
+                            ForEach(bucket.locations.sorted { $0.value > $1.value }, id: \.key) { location in
+                                DiskLine(path: location.key, bytes: location.value)
+                            }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack {
+                                    Text(verbatim: bucket.product.rawValue + " · " + bucket.category.title)
+                                    Spacer()
+                                    Text(bucket.bytes, format: .byteCount(style: .file)).monospacedDigit()
+                                    if let previous {
+                                        StorageDelta(bytes: bucket.bytes - (previous.totals[bucket.id] ?? 0))
+                                    }
+                                }
+                                ProgressView(value: Double(bucket.bytes), total: Double(max(total, 1)))
+                                    .tint(bucket.product == .chat ? .teal : .indigo)
+                            }
+                        }
+                    }
+                }
+                if !oldCache.isEmpty {
+                    Section("Cache files unchanged for 30 days") {
+                        Text(oldCache.reduce(Int64(0)) { $0 + $1.value }, format: .byteCount(style: .file)).font(.title2.bold())
+                        Text("These sizes include only older files within each folder. Recent files may share the same cache. Prefer the app’s own cache controls.")
+                        ForEach(oldCache, id: \.key) { item in
+                            DiskLine(path: item.key, bytes: item.value)
+                        }
+                    }
+                }
+                Section("Cleanup Assistant") {
+                    Text("Selected log and cache files older than 30 days. Quit the related app before moving a file to Trash. Other data is for review only.")
+                    Text("Candidates: \(files.count) · \(files.reduce(Int64(0)) { $0 + $1.bytes }, format: .byteCount(style: .file))")
+                    if files.isEmpty { Text("No eligible files found.") }
+                    ForEach(files) { file in
+                        HStack {
+                            DiskLine(path: file.id, bytes: file.bytes, date: file.modified)
+                            Button("Review…") { pending = file }.buttonStyle(.borderless).disabled(model.running)
+                        }
+                    }
+                }
+                Section("Storage history") {
+                    if report.partial {
+                        Text("Up to 30 comparable audits are kept locally as dates and totals. Changes in access start a separate history.")
+                    } else {
+                        Text("The last 30 complete audits for these locations are saved locally as dates and category totals.")
+                    }
+                    ForEach(model.storageHistory) { sample in
+                        HStack {
+                            Text(sample.id, format: .dateTime.year().month().day().hour().minute())
+                            Spacer()
+                            Text(sample.bytes(product), format: .byteCount(style: .file))
+                        }
+                    }
+                }
+            }
+            .alert("Move this item to Trash?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), presenting: pending) { file in
+                Button("Cancel", role: .cancel) {}
+                Button("Move to Trash", role: .destructive) { model.trashStorageFile(file) }
+            } message: { file in
+                Text(verbatim: file.id)
+            }
+        } else {
+            Text("Enable folder measurement in Scan locations and run the audit.")
+        }
+    }
+}
+
+private struct StorageDelta: View {
+    let bytes: Int64
+    var body: some View {
+        if bytes != 0 {
+            HStack(spacing: 3) {
+                Image(systemName: bytes > 0 ? "arrow.up" : "arrow.down")
+                Text(abs(bytes), format: .byteCount(style: .file))
+            }.font(.caption).foregroundStyle(bytes > 0 ? Color.orange : Color.teal)
+        }
+    }
+}

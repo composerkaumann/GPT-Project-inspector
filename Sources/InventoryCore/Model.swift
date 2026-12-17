@@ -7,6 +7,7 @@ public struct Roots {
     public var additional: [URL]
     public var measure = true
     public var xcodeStorage: URL?
+    public var appLibrary: URL?
 
     public init(codex: URL, documents: URL, support: URL, additional: [URL] = []) {
         self.codex = codex; self.documents = documents; self.support = support; self.additional = additional
@@ -19,6 +20,7 @@ public struct Roots {
         var roots = Roots(codex: value.hasPrefix("/") ? URL(fileURLWithPath: value) : home.appendingPathComponent(".codex"),
                      documents: fm.urls(for: .documentDirectory, in: .userDomainMask)[0],
                      support: fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0])
+        roots.appLibrary = home.appendingPathComponent("Library")
         roots.xcodeStorage = home.appendingPathComponent("Library/Developer/Xcode")
         return roots
     }
@@ -139,6 +141,7 @@ public struct Diagnostic: Identifiable {
 
 public struct Inventory {
     var xcodeUsage = [Folder]()
+    var appStorage: AppStorageReport?
     public let date = Date()
     public var projects = [String: Project]()
     public var sessions = [String: Session]()

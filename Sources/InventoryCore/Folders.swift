@@ -1,3 +1,4 @@
+import CryptoKit
 import Darwin
 import Foundation
 
@@ -364,5 +365,192 @@ extension LocalFiles {
                            "/Library/Developer/CommandLineTools/usr/bin",
                            FileManager.default.homeDirectoryForCurrentUser.path + "/.cargo/bin"]
         return directories.map { $0 + "/" + tool }.first { fm.isExecutableFile(atPath: $0) }
+    }
+}
+
+struct AppStorageReport {
+    enum Product: String, CaseIterable { case chat = "ChatGPT", codex = "Codex" }
+    enum Category: String, CaseIterable {
+        case cache, logs, images, attachments, worktrees, backups, conversations, database, other
+        var title: String {
+            switch self {
+            case .cache: String(localized: "Caches")
+            case .logs: String(localized: "Logs")
+            case .images: String(localized: "Generated images")
+            case .attachments: String(localized: "Attachments")
+            case .worktrees: String(localized: "Git worktrees")
+            case .backups: String(localized: "Migration backups")
+            case .conversations: String(localized: "Conversations")
+            case .database: String(localized: "Databases and settings")
+            case .other: String(localized: "Other app data")
+            }
+        }
+    }
+
+    struct Bucket: Identifiable {
+        let product: Product
+        let category: Category
+        var id: String { product.rawValue + "." + category.rawValue }
+        var bytes: Int64 = 0
+        var locations = [String: Int64]()
+        var oldCache = [String: Int64]()
+    }
+
+    struct Candidate: Identifiable {
+        let product: Product
+        let id: String
+        let bytes: Int64
+        let modified: Date
+        private let device: dev_t
+        private let inode: ino_t
+        private let change: timespec
+
+        init(product: Product, url: URL, info: stat) {
+            self.product = product
+            id = url.path
+            bytes = info.st_size
+            modified = Date(timeIntervalSince1970: Double(info.st_mtimespec.tv_sec))
+            device = info.st_dev
+            inode = info.st_ino
+            change = info.st_ctimespec
+        }
+
+        func validate() throws {
+            guard LocalFiles.safe(URL(fileURLWithPath: id)), let info = LocalFiles.statAt(id),
+                  info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1, info.st_uid == getuid(),
+                  info.st_dev == device, info.st_ino == inode, info.st_size == bytes,
+                  info.st_ctimespec.tv_sec == change.tv_sec, info.st_ctimespec.tv_nsec == change.tv_nsec,
+                  modified.timeIntervalSinceNow <= -30 * 86400 else { throw DiskUsage.Artifact.ReviewError.changed }
+        }
+    }
+
+    struct Sample: Codable, Identifiable {
+        let id: Date
+        let totals: [String: Int64]
+        func bytes(_ product: Product?) -> Int64 {
+            totals.filter { product == nil || $0.key.hasPrefix((product?.rawValue ?? "") + ".") }
+                .values.reduce(0, +)
+        }
+    }
+
+    var buckets = [String: Bucket]()
+    var candidates = [Candidate]()
+    var partial = false
+    var scope = ""
+    var interrupted = false
+    var comparable: Bool { !interrupted && skipped.count < 20 && (!partial || !skipped.isEmpty) }
+    var skipped = Set<String>()
+
+    private mutating func skip(_ url: URL) {
+        partial = true
+        if skipped.count < 20 { skipped.insert(url.path) }
+    }
+
+    func sample(at date: Date) -> Sample {
+        Sample(id: date, totals: buckets.mapValues(\.bytes))
+    }
+
+    func history(at date: Date, defaults: UserDefaults = .standard) -> [Sample] {
+        guard comparable else { return [] }
+        // Compare like-for-like coverage without persisting local paths.
+        let coverage = skipped.sorted().joined(separator: "\0")
+        let key = "storage.v1." + scope + SHA256.hash(data: Data(coverage.utf8)).map { String(format: "%02x", $0) }.joined()
+        var samples = defaults.data(forKey: key).flatMap { try? JSONDecoder().decode([Sample].self, from: $0) } ?? []
+        if samples.first?.id != date {
+            samples.insert(sample(at: date), at: 0)
+            samples = Array(samples.prefix(30))
+            if let data = try? JSONEncoder().encode(samples) { defaults.set(data, forKey: key) }
+        }
+        return samples
+    }
+
+    private static func classify(_ name: String, fallback: Category) -> Category {
+        switch name.lowercased() {
+        case "cache", "caches", "code cache", "gpucache", "dawncache", "dawngraphitecache", "dawnwebgpucache", "shadercache", "grshadercache", "graphitedawncache", "gpupersistentcache": return .cache
+        case "logs", "log": return .logs
+        case "generated_images", "generated images": return .images
+        case "attachments": return .attachments
+        case "worktrees": return .worktrees
+        case "sessions", "archived_sessions", "conversations", "history.jsonl", "session_index.jsonl": return .conversations
+        case "sqlite", "local storage", "indexeddb", "preferences", "config.toml", "auth.json", "cookies": return .database
+        default:
+            if [".db", ".db-shm", ".db-wal", ".sqlite", ".sqlite3", ".sqlite-wal", ".sqlite-shm", ".binarycookies"].contains(where: name.lowercased().hasSuffix) { return .database }
+            return fallback
+        }
+    }
+
+    static func scan(_ roots: Roots, cancelled: () -> Bool) -> Self {
+        var report = Self()
+        let scope = [roots.codex.path, roots.support.path, roots.appLibrary?.path ?? ""].joined(separator: "\0")
+        report.scope = SHA256.hash(data: Data(scope.utf8)).map { String(format: "%02x", $0) }.joined()
+        var sources: [(URL, Product, Category)] = [(roots.codex, .codex, .other)]
+        for name in ["ChatGPT", "com.openai.chat", "OpenAI/ChatGPT", "Codex", "com.openai.codex", "OpenAI/Codex", "Codex Migration Backups"] {
+            let product: Product = name.lowercased().contains("codex") ? .codex : .chat
+            sources.append((roots.support.appendingPathComponent(name), product, name == "Codex Migration Backups" ? .backups : .other))
+        }
+        if let library = roots.appLibrary {
+            for area in ["Caches", "Logs", "Containers", "Group Containers", "HTTPStorages", "WebKit"] {
+                let parent = library.appendingPathComponent(area)
+                let category: Category = area == "Caches" ? .cache : area == "Logs" ? .logs : .other
+                var names = ["ChatGPT", "ChatGPTHelper", "com.openai.chat", "Codex", "com.openai.codex"]
+                if area == "Group Containers" {
+                    names += ["2DC432GLL2.com.openai.chat", "2DC432GLL2.com.openai.codex", "2DC432GLL2.com.openai.codex.notifications"]
+                }
+                if area == "HTTPStorages" { names += names.map { $0 + ".binarycookies" } }
+                for name in names {
+                    sources.append((parent.appendingPathComponent(name), name.lowercased().contains("codex") ? .codex : .chat, category))
+                }
+            }
+        }
+        var visited = Set<String>()
+        var budget = 300_000
+        for (root, product, fallback) in sources {
+            if cancelled() || budget <= 0 { report.partial = true; report.interrupted = true; break }
+            guard LocalFiles.safe(root) else {
+                report.skip(root)
+                continue
+            }
+            guard let base = LocalFiles.statAt(root.path) else {
+                if errno != ENOENT { report.skip(root) }
+                continue
+            }
+            var stack = [(root, fallback, root.path, 0, true)]
+            while let (file, inherited, location, depth, datedParents) = stack.popLast() {
+                if cancelled() || budget <= 0 { report.partial = true; report.interrupted = true; break }
+                budget -= 1
+                guard let info = LocalFiles.statAt(file.path), info.st_dev == base.st_dev,
+                      info.st_flags & UInt32(SF_DATALESS) == 0 else { report.skip(file); continue }
+                if info.st_mode & S_IFMT == S_IFLNK { continue }
+                let identity = "\(info.st_dev):\(info.st_ino)"
+                guard visited.insert(identity).inserted else { continue }
+                let name = file.lastPathComponent
+                let category = depth == 1 && fallback == .other ? classify(name, fallback: inherited) : inherited
+                let isCacheGroup = fallback == .cache && (depth == 1 || ["Cache", "Code Cache", "image_cache"].contains(name))
+                let separate = (depth == 1 && fallback == .other) || isCacheGroup
+                let group = separate && info.st_mode & S_IFMT == S_IFDIR ? file.path : location
+                if info.st_mode & S_IFMT == S_IFDIR {
+                    guard let children = try? LocalFiles.children(file) else { report.skip(file); continue }
+                    let dated = depth == 0 || (datedParents && name.allSatisfy { $0.isNumber || $0 == "-" })
+                    for child in children.reversed() { stack.append((child, category, group, depth + 1, dated)) }
+                    continue
+                }
+                guard info.st_mode & S_IFMT == S_IFREG else { continue }
+                let kind = classify(name, fallback: category) == .database ? Category.database : category
+                let bucket = Bucket(product: product, category: kind)
+                report.buckets[bucket.id, default: bucket].bytes += info.st_size
+                report.buckets[bucket.id]?.locations[group, default: 0] += info.st_size
+                if kind == .cache && Date(timeIntervalSince1970: Double(info.st_mtimespec.tv_sec)).timeIntervalSinceNow <= -30 * 86400 {
+                    report.buckets[bucket.id]?.oldCache[group, default: 0] += info.st_size
+                }
+                // Only OS-managed app caches and logs qualify. Never offer project or session trees.
+                guard fallback == kind, depth > 0, info.st_nlink == 1, info.st_uid == getuid(), info.st_size > 0,
+                      (kind == .logs && file.pathExtension == "log" && datedParents) ||
+                      (kind == .cache && depth == 1 && ["tmp", "cache", "log"].contains(file.pathExtension)) else { continue }
+                let candidate = Candidate(product: product, url: file, info: info)
+                if candidate.modified.timeIntervalSinceNow <= -30 * 86400 { report.candidates.append(candidate) }
+            }
+        }
+        report.candidates.sort { $0.bytes > $1.bytes }
+        return report
     }
 }

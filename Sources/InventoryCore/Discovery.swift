@@ -16,6 +16,9 @@ public enum Auditor {
             run.directories()
             progress(roots.measure ? "Measuring local folders" : "Checking local paths")
             run.inspect()
+            if roots.measure && !cancelled() {
+                run.result.appStorage = AppStorageReport.scan(roots, cancelled: cancelled)
+            }
         }
         if cancelled() { run.result.notice("Scan cancelled. Results are partial.") }
         return run.result
