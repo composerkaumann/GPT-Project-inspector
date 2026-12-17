@@ -777,4 +777,32 @@ import CryptoKit
     report.interrupted = true
     #expect(report.history(at: date, defaults: defaults).isEmpty)
 }
+
+@Test func codexCacheReviewRejectsChangedAndUnexpectedData() throws {
+    let fm = FileManager.default
+    let library = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: library) }
+    let profile = library.appendingPathComponent("Caches/Codex/Default")
+    let root = profile.appendingPathComponent("Cache")
+    let data = root.appendingPathComponent("Cache_Data")
+    try fm.createDirectory(at: data, withIntermediateDirectories: true)
+    let entry = data.appendingPathComponent("1234567890abcdef_0")
+    try Data("abc".utf8).write(to: entry)
+    let snapshot = try CodexCache.inspect(root.path, library: library)
+    #expect(snapshot.bytes == 3)
+    #expect(try CodexCache.inspect(root.path, library: library) == snapshot)
+    try Data("xyz".utf8).write(to: entry, options: .atomic)
+    #expect(try CodexCache.inspect(root.path, library: library) != snapshot)
+    #expect(CodexCache.allowed(profile.appendingPathComponent("Partitions/sample/Code Cache").path, library: library))
+    for path in ["Partitions", "Partitions/../Cache", "Session Storage", "Cache/Cache_Data", "Cookies"] {
+        #expect(!CodexCache.allowed(profile.path + "/" + path, library: library))
+    }
+    let other = data.appendingPathComponent("auth.json")
+    try Data().write(to: other)
+    #expect(throws: (any Error).self) { try CodexCache.inspect(root.path, library: library) }
+    try fm.removeItem(at: other)
+    try fm.createSymbolicLink(at: data.appendingPathComponent("index"), withDestinationURL: entry)
+    #expect(throws: (any Error).self) { try CodexCache.inspect(root.path, library: library) }
+    #expect(fm.fileExists(atPath: entry.path))
+}
 #endif

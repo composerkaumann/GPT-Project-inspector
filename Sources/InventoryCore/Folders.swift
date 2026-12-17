@@ -554,3 +554,57 @@ struct AppStorageReport {
         return report
     }
 }
+
+// A Chromium cache is one unit. Never remove individual entries behind its index.
+struct CodexCache: Identifiable, Equatable {
+    let id: String
+    let bytes: Int64
+    let count: Int
+    private let signature: SHA256.Digest
+
+    static func allowed(_ path: String, library: URL) -> Bool {
+        let prefix = library.appendingPathComponent("Caches/Codex/Default").path + "/"
+        guard path.hasPrefix(prefix) else { return false }
+        let parts = path.dropFirst(prefix.count).split(separator: "/", omittingEmptySubsequences: false)
+        guard let last = parts.last, last == "Cache" || last == "Code Cache" else { return false }
+        return parts.count == 1 || (parts.count == 3 && parts[0] == "Partitions" &&
+            !parts[1].isEmpty && !parts[1].hasPrefix(".") && !parts[1].contains(":"))
+    }
+
+    static func inspect(_ path: String, library: URL) throws -> Self {
+        let failure = DiskUsage.Artifact.ReviewError.changed
+        guard allowed(path, library: library) else { throw failure }
+        let root = URL(fileURLWithPath: path, isDirectory: true)
+        guard LocalFiles.directory(root), let base = LocalFiles.statAt(path) else { throw failure }
+        let groups = root.lastPathComponent == "Cache" ? ["Cache_Data", "No_Vary_Search"] : ["js", "wasm"]
+        var digest = SHA256()
+        var bytes: Int64 = 0
+        var count = 0
+        var pending = [(root, [String]())]
+        while let (url, parts) = pending.popLast() {
+            try Task.checkCancellation()
+            guard let info = LocalFiles.statAt(url.path), info.st_uid == getuid(), info.st_dev == base.st_dev,
+                  info.st_flags & UInt32(SF_DATALESS) == 0, count < 100_000 else { throw failure }
+            digest.update(data: Data("\(url.path)\0\(info.st_ino):\(info.st_size):\(info.st_ctimespec.tv_sec):\(info.st_ctimespec.tv_nsec)\n".utf8))
+            let name = url.lastPathComponent
+            if info.st_mode & S_IFMT == S_IFDIR {
+                guard parts.isEmpty || (parts.count == 1 && groups.contains(name)) ||
+                    (parts.count == 2 && name == "index-dir") else { throw failure }
+                for child in try LocalFiles.children(url) {
+                    pending.append((child, parts + [child.lastPathComponent]))
+                }
+            } else {
+                guard info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else { throw failure }
+                let suffix = name.suffix(2)
+                let hashed = name.utf8.count == 18 && name.prefix(16).allSatisfy(\.isHexDigit) &&
+                    ["_0", "_1", "_s"].contains(String(suffix))
+                guard name == ".DS_Store" || (parts.count == 2 && (hashed || ["index", "journal.baj", "snapshot.baf"].contains(name))) ||
+                    (parts.count == 3 && name == "the-real-index") else { throw failure }
+                bytes += info.st_size
+                count += 1
+            }
+        }
+        guard count > 0 else { throw failure }
+        return Self(id: path, bytes: bytes, count: count, signature: digest.finalize())
+    }
+}

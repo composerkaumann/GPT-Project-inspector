@@ -118,6 +118,43 @@ final class AuditModel: ObservableObject {
         }
     }
 
+    static var codexRunning: Bool {
+        NSWorkspace.shared.runningApplications.contains { app in
+            let bundle = app.bundleIdentifier?.lowercased() ?? ""
+            let name = app.localizedName?.lowercased() ?? ""
+            return bundle == "com.openai.codex" || bundle.hasPrefix("com.openai.codex.helper") ||
+                name == "codex" || name.hasPrefix("codex helper") ||
+                app.executableURL?.path.contains("/Codex.app/Contents/") == true
+        }
+    }
+
+    func trashCache(_ cache: CodexCache) {
+        guard !running, let library = Roots.current.appLibrary else { return }
+        running = true
+        status = String(localized: "Rechecking cache")
+        job = Task.detached(priority: .utility) {
+            do {
+                let fresh = try CodexCache.inspect(cache.id, library: library)
+                guard fresh == cache else { throw DiskUsage.Artifact.ReviewError.changed }
+                try Task.checkCancellation()
+                try await MainActor.run {
+                    try Task.checkCancellation()
+                    guard !Self.codexRunning else { throw CacheError.running }
+                    try FileManager.default.trashItem(at: URL(fileURLWithPath: cache.id), resultingItemURL: nil)
+                    self.job = nil
+                    self.running = false
+                    self.scan()
+                }
+            } catch {
+                await MainActor.run {
+                    self.job = nil
+                    self.running = false
+                    if !(error is CancellationError) { self.error = error.localizedDescription }
+                }
+            }
+        }
+    }
+
     func trashStorageFile(_ file: AppStorageReport.Candidate) {
         guard !running, inventory?.appStorage?.candidates.contains(where: { $0.id == file.id }) == true else { return }
         do {
@@ -1666,6 +1703,9 @@ private struct AppStorageView: View {
                         }
                     }
                 }
+                if product != .chat, let library = Roots.current.appLibrary {
+                    CodexCacheControls(locations: report.buckets["Codex.cache"]?.locations ?? [:], library: library)
+                }
                 Section("Cleanup Assistant") {
                     Text("Selected log and cache files older than 30 days. Quit the related app before moving a file to Trash. Other data is for review only.")
                     Text("Candidates: \(files.count) · \(files.reduce(Int64(0)) { $0 + $1.bytes }, format: .byteCount(style: .file))")
@@ -1712,6 +1752,56 @@ private struct StorageDelta: View {
                 Image(systemName: bytes > 0 ? "arrow.up" : "arrow.down")
                 Text(abs(bytes), format: .byteCount(style: .file))
             }.font(.caption).foregroundStyle(bytes > 0 ? Color.orange : Color.teal)
+        }
+    }
+}
+
+private enum CacheError: LocalizedError {
+    case running
+    var errorDescription: String? { String(localized: "Quit Codex and its helpers before reviewing the cache.") }
+}
+
+private struct CodexCacheControls: View {
+    @EnvironmentObject private var model: AuditModel
+    let locations: [String: Int64]
+    let library: URL
+    @State private var reviewing = false
+    @State private var pending: CodexCache?
+
+    var body: some View {
+        let eligible = locations.filter { CodexCache.allowed($0.key, library: library) }.sorted { $0.value > $1.value }
+        if !eligible.isEmpty {
+            Section("Codex cache cleanup") {
+                Text("Quit Codex first. Each action moves one entire cache to Trash, including recent files. Keep it there until you have reopened Codex and checked your projects.")
+                ForEach(eligible, id: \.key) { entry in
+                    HStack {
+                        DiskLine(path: entry.key, bytes: entry.value)
+                        Button("Review…") { review(entry.key) }
+                            .buttonStyle(.borderless).disabled(model.running || reviewing)
+                    }
+                }
+                if reviewing { ProgressView() }
+            }
+            .alert("Move the entire cache to Trash?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), presenting: pending) { cache in
+                Button("Cancel", role: .cancel) {}
+                Button("Move to Trash", role: .destructive) { model.trashCache(cache) }
+            } message: { cache in
+                Text("\(cache.id)\n\nAll \(cache.count) files (\(cache.bytes, format: .byteCount(style: .file))) will be moved. Codex may need to download cached data again.")
+            }
+        }
+    }
+
+    private func review(_ path: String) {
+        guard !AuditModel.codexRunning else { model.error = CacheError.running.localizedDescription; return }
+        reviewing = true
+        let base = library
+        Task {
+            defer { reviewing = false }
+            do {
+                pending = try await Task.detached(priority: .utility) {
+                    try CodexCache.inspect(path, library: base)
+                }.value
+            } catch { model.error = error.localizedDescription }
         }
     }
 }
